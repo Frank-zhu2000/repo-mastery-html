@@ -12,19 +12,22 @@ Every project analyzed by `repo-mastery-html` produces one canonical `curriculum
   "techArch": { ... },
   "dataFlow": { ... },
   "businessFlow": { ... },
+  "layeredArch": { ... },
   "overviewDossiers": {
     "dataflow": { "<station_id>": { ... } },
     "techarch": { "<comp_id>": { ... } },
-    "businessflow": { "<biz_node_id>": { ... } }
+    "businessflow": { "<biz_node_id>": { ... } },
+    "layeredarch": { "<la_node_id>": { ... } }
   },
   "stations": [ ... ],
   "workbenchModules": [ ... ],
+  "scenarios": [ ... ],
   "pitch": [ ... ],
   "skipGuide": [ ... ],
   "exam": [ ... ]
 }
 ```
-> **Note for Large Repos**: For large codebases (e.g., 30–50+ total blueprint nodes), `overviewDossiers` may alternatively be authored externally in three parallel files under `--dossiers-dir <dir>`: `dataflow.json`, `techarch.json`, and `businessflow.json`, then validated via `verify-dossiers` and merged automatically during `build`.
+> **Note for Large Repos**: For large codebases (e.g., 40–65+ total blueprint nodes), `overviewDossiers` may alternatively be authored externally in four parallel files under `--dossiers-dir <dir>`: `dataflow.json`, `techarch.json`, `businessflow.json`, and `layeredarch.json`, then validated via `verify-dossiers` and merged automatically during `build`.
 
 ## 1. `meta`
 | Field | Type | Required | Description |
@@ -67,11 +70,15 @@ Every project analyzed by `repo-mastery-html` produces one canonical `curriculum
   ```json
   {
     "flows": [
-      { "id": "df_1", "from": "df_node_a", "to": "df_node_b", "label": "流向短标签", "variant": "emphasis" }
+      { "id": "df_1", "from": "df_node_a", "to": "df_node_b", "label": "流向短标签", "variant": "emphasis", "execMode": "sync", "seq": 1 }
     ]
   }
   ```
   `from` / `to` match `station.dfNodeId`. `variant`: `"emphasis"` | `"security"` | `"dashed"` | `"default"`. Optional `label` is rendered inside upstream/downstream neighbor pills in View 1's dossier deck.
+  - **Execution Order & Concurrency Fields (Shared Across All 4 Overview Maps)**:
+    - `execMode` (optional, enum): `"sync"` (同步顺序 · solid line) | `"async"` (异步派发 · amber dashed `⚡`) | `"parallel"` (并发同时 · teal twin-dot `∥`) | `"conditional"` (条件/守卫/异常 · rose dotted `◇`). When omitted, inferred from `variant` (`dashed -> async`, `security -> conditional`, else `sync`).
+    - `seq` (optional, positive integer `>= 1`): Per-node outgoing execution step order from `from`. Multiple edges sharing the same `seq` with `execMode: "parallel"` execute simultaneously and light up together during `▶ 按序演示`. When a node has `>= 2` outgoing edges, circled sequence badges (`①`, `②∥`, `③⚡`, `④◇`) automatically render on the SVG canvas and in the Dossier's ordered execution timeline.
+    - `returnLabel` (optional, string): Declares synchronous request-response return data flowing back `to → from` (e.g. `"Principal+KB范围"`). Automatically renders a parallel offset dashed emerald return track (`↩`) with return arrowhead on all 4 maps, displays the return data pill when active, and runs a 2-phase **forward (`A→B`) → return (`B→A`)** pulse wave before advancing to Step `②` during `▶ 按序演示` and `🎬 场景演示`!
 
 ## 3. `techArch` (Map 2: Tech Architecture & Boundaries)
 - Directly compatible with `archify` architecture `candidate.json`!
@@ -91,7 +98,7 @@ Every project analyzed by `repo-mastery-html` produces one canonical `curriculum
   - Keep `label` ≤ 10 CJK chars (or ≤ 18 ASCII chars), `sublabel` ≤ 22 ASCII/12 CJK chars, `tag` ≤ 5 CJK / 10 ASCII chars to guarantee `0` SVG overflow!
   - Organize `pos` onto a clean grid (e.g. 3–4 columns × 2–4 rows); `render_template.mjs` auto-normalizes column/row spacing cleanly!
 - `boundaries[]`: `[{ "kind": "security-group" | "region", "label": "边界名称", "wraps": ["comp_id_1", ...] }]`
-- `connections[]`: `[{ "id": "c1", "from": "comp_a", "to": "comp_b", "label": "HTTPS", "variant": "emphasis" }]`
+- `connections[]`: `[{ "id": "c1", "from": "comp_a", "to": "comp_b", "label": "HTTPS", "variant": "emphasis", "execMode": "sync" | "async" | "parallel" | "conditional", "seq": 1 }]`
 - `compToStation`: `{ "<comp_id>": { "stationId": "q1", "role": "该组件在全链路中的职责说明" } }`
 
 ## 4. `businessFlow` (Map 3: End-to-End Business Swimlane Workflow)
@@ -116,7 +123,7 @@ Every project analyzed by `repo-mastery-html` produces one canonical `curriculum
   }
   ```
   Keep `label` ≤ 8 CJK chars, `sublabel` ≤ 20 ASCII/11 CJK chars, `tag` ≤ 5 CJK chars (card width `166px`).
-- `edges[]`: `[{ "id": "e1", "from": "n1", "to": "n2", "label": "流向说明", "variant": "emphasis" | "security" | "dashed" | "default", "via": [[x,y], ...] (optional) }]`
+- `edges[]`: `[{ "id": "e1", "from": "n1", "to": "n2", "label": "流向说明", "variant": "emphasis" | "security" | "dashed" | "default", "execMode": "sync" | "async" | "parallel" | "conditional", "seq": 1, "via": [[x,y], ...] (optional) }]`
 - `nodeToLearn`:
   ```json
   {
@@ -131,29 +138,73 @@ Every project analyzed by `repo-mastery-html` produces one canonical `curriculum
   ```
 - `trackFilters[]`: `[{ "id": "all", "label": "全部业务流 (N 节点)" }, { "id": "main", "label": "⚡ 主干路径" }, ...]`
 
-## 5. `overviewDossiers` (View 1: Full-Node 6-Dimension Deep Dossiers)
-Every node across all 3 View 1 blueprints MUST have an independent, non-duplicated 6-dimension dossier entry:
+## 5. `layeredArch` (Map 4: L1–LN Layered Architecture & Protocol Routing)
+Unlike Map 2 (`techArch`, which groups modules by runtime/security deployment boundaries), Map 4 presents an intuitive **top-to-bottom horizontal layered architecture (`L1 .. LN`)** with clean protocol routing — inspired by classic layered systems diagrams:
+- **Adaptive Layer Count (`3–6` layers)**: Choose the natural layer count from real source code (never force fake empty layers):
+  - e.g. Large Web/AI Platform (`L1` 渠道与多端接入层 → `L2` 网关与鉴权编排层 → `L3` 核心领域与流水线层 → `L4` 外部能力与知识引擎层 → `L5` 持久化存储底座)
+  - e.g. Small Library / CLI (`L1` 入口接入层 → `L2` 核心编排引擎层 → `L3` 输出与存储层)
+- Schema:
+  ```json
+  {
+    "layers": [
+      { "id": "L1", "code": "L1", "label": "展示与多端接入层", "variant": "emphasis" },
+      { "id": "L2", "code": "L2", "label": "网关鉴权与编排层", "variant": "security" },
+      { "id": "L3", "code": "L3", "label": "核心领域服务与流水线层", "variant": "default" },
+      { "id": "L4", "code": "L4", "label": "外部引擎与生态适配层", "variant": "default" },
+      { "id": "L5", "code": "L5", "label": "持久化存储与缓存层", "variant": "dashed" }
+    ],
+    "nodes": [
+      {
+        "id": "la_pg",
+        "layerId": "L5",
+        "col": 1,
+        "colSpan": 2,
+        "type": "database",
+        "label": "PostgreSQL + pgvector",
+        "sublabel": "主库 · HNSW 向量 · 进度",
+        "tag": "权威底座",
+        "sources": [{ "path": "internal/infrastructure/docparser/...", "line": 1, "end_line": 40 }]
+      }
+    ],
+    "edges": [
+      { "id": "le_1", "from": "la_gw", "to": "la_pg", "label": "SQL / 审计", "variant": "dashed", "channel": "auto", "execMode": "async", "seq": 2 }
+    ],
+    "nodeToLearn": {
+      "la_pg": { "stationId": "d3", "altStationId": "q3", "wbModuleId": "m_infra", "role": "兜底简介（无 dossier 时显示）" }
+    }
+  }
+  ```
+- **Layout & Routing Rules**:
+  - `col` is 0-based (`0..3`); `colSpan` defaults to `1` and can be `2+` for wide shared infrastructure cards (e.g., a database spanning 2 columns).
+  - Adjacent-layer edges route orthogonally through the inter-layer corridor with automatic anchor spreading and label collision avoidance.
+  - Cross-layer skip edges (`|dstLayer - srcLayer| > 1` or `"channel": "right"`) automatically route cleanly along a dedicated **right-side bypass corridor** so lines never slice across intermediate layer cards!
+  - Card width is `286px` (3-col) / `224px` (4-col) / `340px` (2-col), `h = 74px`: keep `label` ≤ 10 CJK chars (or ≤ 18 ASCII chars), `sublabel` ≤ 24 ASCII / 14 CJK chars, `tag` ≤ 5 CJK chars to guarantee `0` SVG `getBBox()` overflow!
+
+## 6. `overviewDossiers` (View 1: Full-Node 6-Dimension Deep Dossiers across All 4 Maps)
+Every node across all 4 View 1 blueprints MUST have an independent, non-duplicated 6-dimension dossier entry:
 - `overviewDossiers.dataflow`: keyed by **every** `station.id` (1-to-1 exact match, 0 missing, 0 orphan keys)
 - `overviewDossiers.techarch`: keyed by **every** `techArch.components[].id` (1-to-1 exact match)
 - `overviewDossiers.businessflow`: keyed by **every** `businessFlow.nodes[].id` (1-to-1 exact match)
+- `overviewDossiers.layeredarch`: keyed by **every** `layeredArch.nodes[].id` (1-to-1 exact match; legacy 3-map JSON may opt out via `--allow-legacy-3maps`)
 
 ### Strict Perspective Separation (Zero Copy-Paste Rule)
 Even when two nodes across different maps touch the same underlying subsystem, their dossiers **MUST NEVER** copy-paste or share identical `role` / prose:
 | Map | Key Space | Mandatory Perspective & Prefix Convention |
 | :--- | :--- | :--- |
 | **图一 · `dataflow`** | `station.id` | Focus on **data payload transformation, field evolution, serialization & protocol handoffs** (e.g. `【数据流 1-1 站】...`) |
-| **图二 · `techarch`** | `component.id` | Focus on **architectural layering, middleware choices, trust boundaries & outage blast radius** (e.g. `【技术组件 · ...】...`) |
+| **图二 · `techarch`** | `component.id` | Focus on **runtime deployment topology, trust boundaries & outage blast radius** (e.g. `【技术组件 · ...】...`) |
 | **图三 · `businessflow`** | `bizNode.id` | Focus on **swimlane ownership, user-facing SLA/symptoms & exception routing branches** (e.g. `【<泳道名> · Phase N】...`) |
+| **图四 · `layeredarch`** | `layeredNode.id` | Focus on **layer responsibility (`L1–LN`), upward/downward protocol contracts & anti-bypass layering discipline** (e.g. `【L2 网关鉴权层 · ...】...`) |
 
 ### Multi-Archetype Mapping Guide (4-Archetype Open-Source Adaptation)
-To ensure `repo-mastery-html` works seamlessly across ANY open-source project (not just backend web services), adapt the terminology of Maps 1–3, `io` contracts, and `P0 / P1` failure scenarios to the target repository's archetype:
+To ensure `repo-mastery-html` works seamlessly across ANY open-source project (not just backend web services), adapt the terminology of Maps 1–4, `io` contracts, and `P0 / P1` failure scenarios to the target repository's archetype:
 
-| Archetype (Examples) | Map 1 · `dataflow` (Data / State Evolution) | Map 2 · `techarch` (Boundaries & Blast Radius) | Map 3 · `businessflow` (Caller Lanes & SLA) | Typical `P0 / P1` Failure Semantics |
-| :--- | :--- | :--- | :--- | :--- |
-| **Web / Backend Service**<br/>(API · 微服务 · RAG · DB) | HTTP/gRPC/MQ 入参 → Context/DTO → 查询/计算 → 落库/SSE 输出 | 网关层 / 编排层 / 存储层 / 外部依赖边界 / 多副本一致性半径 | 前端/调用端 → 路由鉴权 → 核心处理 → 降级/异常重试泳道 | **P0**: 越权泄漏、主链路 500、数据损坏<br/>**P1**: 缓存穿透、降级超时、队列积压 |
-| **Frontend Framework / UI**<br/>(React · Vue · Editor · State) | Props/Event/Action → Virtual DOM/AST → Fiber/Reconciler → DOM Commit | DSL/编译期层 / 运行时调度层 / 渲染器适配层 / Hooks 状态边界 | 用户交互事件 → 状态派生/Diff → 帧调度提交 → ErrorBoundary 回退 | **P0**: 白屏崩溃、状态死循环、XSS 注入<br/>**P1**: 掉帧卡顿、水合不一致、内存泄漏 |
-| **CLI / Compiler / Build Tool**<br/>(Vite · esbuild · CLI · Linter) | CLI Flags/源文件 → Lexer/AST/IR → 优化/Resolve/Bundle → 产物/退出码 | CLI 入口层 / 插件管线 / AST 编译器 / 打包产物与缓存边界 | 命令行触发 → 配置合并与插件钩子 → 核心编译 → 报错诊断与清理 | **P0**: 静默产出错误代码、破坏源码、退出码失真<br/>**P1**: 增量缓存失效、源码映射偏移、报错模糊 |
-| **SDK / Algorithm / AI Engine**<br/>(vLLM · PyTorch · Client · Crypto) | Raw Tensor/Byte/Config → Batch/Schedule → Kernel/Algorithm → Output/Stream | Public API 门面 / 调度与内存池 / 底层算子/FFI / 硬件或网络边界 | 调用方初始化 → 批处理调度与显存/连接分配 → 推理/计算 → 取消与降级 | **P0**: OOM 崩溃、数值错乱/NaN、并发竞争损坏<br/>**P1**: 尾延迟抖动、连接/显存碎片化、降级退化 |
+| Archetype (Examples) | Map 1 · `dataflow` (Data Evolution) | Map 2 · `techarch` (Trust Boundaries) | Map 3 · `businessflow` (Caller Lanes) | Map 4 · `layeredarch` (`L1→LN` Layers) | Typical `P0 / P1` Failure Semantics |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Web / Backend Service**<br/>(API · 微服务 · RAG · DB) | HTTP/gRPC/MQ 入参 → Context/DTO → 计算 → 落库/SSE | 运行域 / 安全边界 / 多副本一致性半径 | 前端/调用端 → 路由鉴权 → 核心处理 → 异常泳道 | `L1` 多端接入 → `L2` 网关鉴权 → `L3` 核心编排 → `L4` 外部引擎/队列 → `L5` 存储底座 | **P0**: 越权泄漏、主链路 500、数据损坏<br/>**P1**: 缓存穿透、降级超时、队列积压 |
+| **Frontend Framework / UI**<br/>(React · Vue · Editor · State) | Props/Event → VDOM/AST → Fiber/Diff → DOM Commit | 编译期 / 运行时调度 / 渲染器适配边界 | 用户事件 → 状态派生/Diff → 帧提交 → ErrorBoundary | `L1` DSL/JSX 声明 → `L2` 编译与响应式 → `L3` 调度与 Reconciler → `L4` 宿主渲染器/DOM | **P0**: 白屏崩溃、状态死循环、XSS 注入<br/>**P1**: 掉帧卡顿、水合不一致、内存泄漏 |
+| **CLI / Compiler / Build Tool**<br/>(Vite · esbuild · CLI · Linter) | CLI Flags/源文件 → Lexer/AST/IR → 优化/Bundle → 产物 | CLI 入口 / 插件沙箱 / 编译器与磁盘缓存边界 | 命令行触发 → 配置合并 → 核心编译 → 报错清理 | `L1` CLI/配置层 → `L2` 插件与解析管线 → `L3` AST/IR 转换优化 → `L4` 代码生成与磁盘缓存 | **P0**: 静默产出错误代码、破坏源码、退出码失真<br/>**P1**: 增量缓存失效、源码映射偏移、报错模糊 |
+| **SDK / Algorithm / AI Engine**<br/>(vLLM · PyTorch · Client · Crypto) | Raw Tensor/Byte → Batch/Schedule → Kernel → Output | Public API 门面 / 内存池 / FFI 与硬件边界 | 调用方初始化 → 调度与显存分配 → 计算 → 降级 | `L1` Public API/Client → `L2` 批调度与路由 → `L3` 核心算子/执行引擎 → `L4` 硬件/KV Cache/传输底座 | **P0**: OOM 崩溃、数值错乱/NaN、并发竞争损坏<br/>**P1**: 尾延迟抖动、连接/显存碎片化、降级退化 |
 
 ### Per-Node Dossier Schema & Hard Thresholds (`verify-dossiers` & `build` enforced)
 ```json
@@ -220,7 +271,7 @@ To ensure `repo-mastery-html` works seamlessly across ANY open-source project (n
 }
 ```
 > **Validation Rules Summary**:
-> - `role`: non-empty string, **100% globally unique across all 3 maps**
+> - `role`: non-empty string, **100% globally unique across all 4 maps**
 > - `whyNeed`: non-empty string
 > - `problemsSolved[]`: length `>= 2`
 > - `principles[]`: length `>= 3`, each with non-empty `title`, `detail`, `anchor`
@@ -229,7 +280,7 @@ To ensure `repo-mastery-html` works seamlessly across ANY open-source project (n
 > - `examPoints[]`: length `3..5`
 > - `interviewQuestions[]`: exact length `2`, each with non-empty `q`, `focus`, `a`
 
-## 6. `stations[]` (View 2: Progressive Station-by-Station Studio)
+## 7. `stations[]` (View 2: Progressive Station-by-Station Studio)
 Every station MUST include ALL of the following fields (strictly validated by `build`):
 ```json
 {
@@ -313,7 +364,7 @@ Every station MUST include ALL of the following fields (strictly validated by `b
 > - Station card in Map 1 (`w=196`): `dfLabel` ≤ 8 CJK chars, `dfSublabel` ≤ 22 ASCII/12 CJK chars, `dfTag` ≤ 5 CJK chars.
 > - Micro-step card in View 2 (`w=204`): `label` ≤ 8 CJK chars, `sublabel` ≤ 22 ASCII/12 CJK chars, `tag` ≤ 5 CJK chars.
 
-## 7. `workbenchModules[]` (View 3: Annotated Directory Tree + Module Drill-Down)
+## 8. `workbenchModules[]` (View 3: Annotated Directory Tree + Module Drill-Down)
 - Module `0` (`id: "dir_tree"`, `kind: "tree"`, `pinnedTab: true`):
   - Single file with `syntax: "tree"` and `virtualLines: [...]` — the complete Chinese-annotated project directory tree (with `# 中文说明` on every directory, file, and key HTTP/CLI route!).
   - `nodes[]`: 5–9 overview module cards arranged in a clean 3-column grid (`w=228, h=86`, `x: 34 / 316 / 598`, `y: 44 / 194 / 344`, `viewBox: [860, 474]`), each mapping a line range (`startLine..endLine`) in `virtualLines` AND holding `jumpTo: { moduleId, nodeId, label }` for 1-click drill-down!
@@ -323,7 +374,50 @@ Every station MUST include ALL of the following fields (strictly validated by `b
   - `files[]`: real verbatim source slices (`path`, `sliceStart`, `sliceEnd`, `syntax`) — automatically hydrated AND annotated line-by-line in Chinese!
   - `nodes[]` & `edges[]`: clean orthogonal flow diagram (`node.w = 228, node.h = 86`), each node having `deepDive`, `pitfall`, `interviewQ`, `interviewA`.
 
-## 8. `pitch[]`, `skipGuide[]`, `exam[]` (View 4: Interview Sprint)
+## 9. `scenarios[]` (Required by Default · End-to-End Live Scenario Walkthrough Across All 4 Maps)
+Author 1–3 realistic domain scenarios grounded in the target repository's real use cases, tracing how a concrete request/input payload evolves step-by-step from entry to completion across **all 4 overview maps**, while automatically syncing the right-side Panoramic Directory Dock (`#ovDirDock`) to each step's executing source file (`sourcePath`).
+- **Build Gate (`repo_mastery_cli.mjs build`)**: Validated **by default** (`scenarios.length >= 1`, each scenario `steps.length >= 3`, every step requires non-empty `title`, `inPayload`, `outPayload`, `sourcePath`, and `diffs[]` (`>= 1` entry with `op` in `add|mod|guard|ret`, `field`, `note`)). Legacy JSONs without `scenarios[]` may opt in via `--allow-legacy-scenarios` (the renderer auto-synthesizes a fallback walkthrough from `flows[0]` and `stations[].ioContract`).
+
+### 4-Archetype `scenarios[]` & `returnLabel` Design Guide
+| Archetype | Recommended Concrete Scenario (`scenarios[]`) | Typical `returnLabel` Bidirectional Edges (All 4 Maps) | Typical `diffs[]` Payload Evolution |
+| :--- | :--- | :--- | :--- |
+| **Web / Backend / RAG** | Real user API/QA request or async document ingestion pipeline end-to-end | Auth middleware → `Principal + TenantScope`; Cache/Vector lookup → `TopK Candidates`; Reranker → `Scored Docs`; DB/Tx → `RowID / Ack` | `+ X-Request-ID` / `🔒 TenantScope` / `~ Query→Vector+BM25` / `↩ CitedAnswer` |
+| **Frontend Framework / UI** | Real user click/input event → state update → reconciler diff → DOM paint | Selector/Store read → `Snapshot`; Virtual DOM Diff → `PatchList`; Layout/Measure → `DOMRect` | `+ SyntheticEvent` / `~ State→FiberTree` / `🔒 BailoutCheck` / `↩ CommitPatches` |
+| **CLI / Compiler / Bundler** | Real CLI build/dev command transforming an entry file + plugin hook into bundle output | Resolver → `ResolvedId`; Plugin `load/transform` → `AST / Code+Map`; Disk Cache → `CacheHit / Miss` | `+ ParsedFlags` / `~ Source→AST→IR` / `🔒 Type/LintGuard` / `↩ Chunk+SourceMap` |
+| **SDK / Algorithm / AI Engine** | Real client call or concurrent batch inference request through scheduler & kernel | Memory/KV Allocator → `BlockTable`; Scheduler → `BatchPlan`; Kernel/FFI → `Logits / Tensor` | `+ RequestSlot` / `~ Tokens→KVBlocks` / `🔒 Shape/OOMGuard` / `↩ DecodedStream` |
+
+```json
+{
+  "id": "sc_main_e2e",
+  "title": "🎬 真实端到端场景标题（贴合目标项目领域）",
+  "badge": "主线全流程",
+  "summary": "一句话说明本场景从入口到落盘/返回的端到端目标",
+  "steps": [
+    {
+      "stepNo": 1,
+      "title": "入口解析与安全上下文装配",
+      "kind": "roundtrip",
+      "nodes": { "dataflow": "q1", "techarch": "gateway", "businessflow": "req_in", "layeredarch": "la_gateway" },
+      "activeEdge": { "dataflow": "df_1", "techarch": "c1", "businessflow": "e1", "layeredarch": "le_1" },
+      "sourcePath": "src/entry/router.ts",
+      "sourceAnchor": "src/entry/router.ts:L18-L62",
+      "inTitle": "原始进入结构标题",
+      "inPayload": "{ ... }",
+      "diffs": [
+        { "op": "add", "field": "trace_id", "note": "字段新增说明" },
+        { "op": "guard", "field": "auth_scope", "note": "校验/裁剪说明" },
+        { "op": "ret", "field": "VerifiedContext", "note": "同步往返返回给上游的数据说明" }
+      ],
+      "returnNote": "（可选）同步往返返回给上游的数据结构摘要",
+      "outTitle": "传出数据标题",
+      "outPayload": "{ ... }"
+    }
+  ]
+}
+```
+> `diffs[].op`: `"add"` (`+ 新增`) | `"mod"` (`~ 变换`) | `"guard"` (`🔒 校验`) | `"ret"` (`↩ 返回`).
+
+## 10. `pitch[]`, `skipGuide[]`, `exam[]` (View 4: Interview Sprint)
 - `pitch[]`: 4 structured cards (`step`, `title`, `time`, `goal`, `script`) covering a 3-minute project overview.
 - `skipGuide[]`: 3–6 rows (`module`, `skip`, `keep`) telling learners which peripheral glue code to skip vs which core abstractions/stations to master.
 - `exam[]`: 6–10 mastery exam questions (`id`, `q`, `a`, `stationId`) with 1-click jump back to the exact station!

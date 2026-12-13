@@ -169,14 +169,14 @@ async function main() {
     assert.ok(!scanReport.entryCandidates.some((p) => p.includes('.repo-mastery')), 'scan must ignore .repo-mastery');
     console.log(`[2/8] Scan passed (totalFiles=${scanReport.totalFiles}, entryCandidates=${scanReport.entryCandidates.length}).`);
 
-    // 3. verify-dossiers
+    // 3. verify-dossiers (4 maps: dataflow + techarch + businessflow + layeredarch)
     const dossierOut = path.join(tmpDir, 'dossiers_report.json');
     runNode([CLI_PATH, 'verify-dossiers', '--curriculum', EXAMPLE_CURRICULUM, '--output', dossierOut]);
     const dossierReport = JSON.parse(fs.readFileSync(dossierOut, 'utf8'));
-    assert.deepEqual(dossierReport.actualCounts, { dataflow: 3, techarch: 3, businessflow: 3 });
-    assert.equal(dossierReport.uniqueRoles, 9);
+    assert.deepEqual(dossierReport.actualCounts, { dataflow: 3, techarch: 3, businessflow: 3, layeredarch: 4 });
+    assert.equal(dossierReport.uniqueRoles, 13);
     assert.equal(dossierReport.errors.length, 0);
-    console.log('[3/8] verify-dossiers passed (9/9 unique roles, 0 errors).');
+    console.log('[3/8] verify-dossiers passed (13/13 unique roles across 4 maps, 0 errors).');
 
     // 4. prepare-notes + verify-notes
     const workDir = path.join(tmpDir, 'work');
@@ -191,19 +191,30 @@ async function main() {
     assert.equal(notesReport.missingCount, 0);
     console.log(`[4/8] prepare-notes & verify-notes passed (0 missing of ${notesReport.totalNonEmpty} lines).`);
 
-    // 5. build v6 HTML + validate inline script compilation + overwrite protection
-    const htmlV6 = path.join(tmpDir, 'out', 'demo-v6.html');
-    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', EXAMPLE_CURRICULUM, '--annotations-dir', annDir, '--output', htmlV6]);
-    const htmlStr = fs.readFileSync(htmlV6, 'utf8');
+    // 5. build v7 (4-map) HTML + validate inline script compilation + overwrite protection
+    const htmlV7 = path.join(tmpDir, 'out', 'demo-v7.html');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', EXAMPLE_CURRICULUM, '--annotations-dir', annDir, '--output', htmlV7]);
+    const htmlStr = fs.readFileSync(htmlV7, 'utf8');
     assert.ok(htmlStr.includes('overviewDossiers'), 'built HTML should include overviewDossiers');
+    assert.ok(htmlStr.includes('layeredArchSvg'), 'built HTML should include Map 4 layeredArchSvg renderer');
     const scriptMatches = [...htmlStr.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     assert.ok(scriptMatches.length >= 1, 'built HTML should contain inline script');
     const mainScript = scriptMatches[scriptMatches.length - 1][1];
     new Function(mainScript);
-    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', EXAMPLE_CURRICULUM, '--annotations-dir', annDir, '--output', htmlV6], true);
-    console.log('[5/8] build v6 + inline JS parse + overwrite guard passed.');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', EXAMPLE_CURRICULUM, '--annotations-dir', annDir, '--output', htmlV7], true);
+    console.log('[5/8] build v7 (4-map) + inline JS parse + overwrite guard passed.');
 
-    // 6. Negative & opt-in legacy tests
+    // 6. Negative & opt-in legacy tests (both v6 3-map & v5 no-dossier)
+    const legacy3MapJson = JSON.parse(fs.readFileSync(EXAMPLE_CURRICULUM, 'utf8'));
+    delete legacy3MapJson.layeredArch;
+    delete legacy3MapJson.overviewDossiers.layeredarch;
+    const legacy3MapPath = path.join(tmpDir, 'legacy_3map_curriculum.json');
+    fs.writeFileSync(legacy3MapPath, JSON.stringify(legacy3MapJson, null, 2), 'utf8');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', legacy3MapPath, '--annotations-dir', annDir, '--output', path.join(tmpDir, 'out', 'demo-3map-blocked.html')], true);
+    const html3MapOk = path.join(tmpDir, 'out', 'demo-3map-ok.html');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', legacy3MapPath, '--annotations-dir', annDir, '--output', html3MapOk, '--allow-legacy-3maps']);
+    assert.ok(fs.existsSync(html3MapOk));
+
     const legacyJson = JSON.parse(fs.readFileSync(EXAMPLE_CURRICULUM, 'utf8'));
     delete legacyJson.overviewDossiers;
     const legacyCurrPath = path.join(tmpDir, 'legacy_curriculum.json');
@@ -213,7 +224,26 @@ async function main() {
     const htmlLegacyOk = path.join(tmpDir, 'out', 'demo-legacy-ok.html');
     runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', legacyCurrPath, '--annotations-dir', annDir, '--output', htmlLegacyOk, '--allow-legacy-overview']);
     assert.ok(fs.existsSync(htmlLegacyOk));
-    console.log('[6/8] Missing-dossier block & --allow-legacy-overview passed.');
+    const badExecJson = JSON.parse(fs.readFileSync(EXAMPLE_CURRICULUM, 'utf8'));
+    badExecJson.layeredArch.edges[0].execMode = 'invalid_mode';
+    const badExecPath = path.join(tmpDir, 'bad_exec_curriculum.json');
+    fs.writeFileSync(badExecPath, JSON.stringify(badExecJson, null, 2), 'utf8');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', badExecPath, '--annotations-dir', annDir, '--output', path.join(tmpDir, 'out', 'demo-bad-exec.html')], true);
+    const badScJson = JSON.parse(fs.readFileSync(EXAMPLE_CURRICULUM, 'utf8'));
+    badScJson.scenarios = [{ id: 'bad', title: 'broken', steps: [] }];
+    const badScPath = path.join(tmpDir, 'bad_sc_curriculum.json');
+    fs.writeFileSync(badScPath, JSON.stringify(badScJson, null, 2), 'utf8');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', badScPath, '--annotations-dir', annDir, '--output', path.join(tmpDir, 'out', 'demo-bad-sc.html')], true);
+
+    const legacyNoScJson = JSON.parse(fs.readFileSync(EXAMPLE_CURRICULUM, 'utf8'));
+    delete legacyNoScJson.scenarios;
+    const legacyNoScPath = path.join(tmpDir, 'legacy_nosc_curriculum.json');
+    fs.writeFileSync(legacyNoScPath, JSON.stringify(legacyNoScJson, null, 2), 'utf8');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', legacyNoScPath, '--annotations-dir', annDir, '--output', path.join(tmpDir, 'out', 'demo-nosc-blocked.html')], true);
+    const htmlNoScOk = path.join(tmpDir, 'out', 'demo-nosc-ok.html');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', legacyNoScPath, '--annotations-dir', annDir, '--output', htmlNoScOk, '--allow-legacy-scenarios']);
+    assert.ok(fs.existsSync(htmlNoScOk));
+    console.log('[6/8] Missing-layeredArch/dossier/scenarios & invalid-execMode blocks + --allow-legacy-* passed.');
 
     // 7. Render check for multi-language & plain fallback syntax highlighting
     const { renderMasteryHtml } = await import(new URL('../scripts/render_template.mjs', import.meta.url));
@@ -234,22 +264,23 @@ async function main() {
     new Function(mScripts[mScripts.length - 1][1]);
     console.log('[7/8] Multi-language (rb/vue/plain) template render & syntax check passed.');
 
-    // 8. Headless CDP verify-html
+    // 8. Headless CDP verify-html (4 maps + 23 dossier/linkage/scenario checks + 12 shots)
     if (skipCdp) {
       console.log('[8/8] Skipping Headless CDP (--skip-cdp).');
     } else {
       const port = await getFreePort();
       const shotsDir = path.join(tmpDir, 'screenshots');
       const cdpOut = path.join(tmpDir, 'cdp_report.json');
-      runNode([CLI_PATH, 'verify-html', '--html', htmlV6, '--shots-dir', shotsDir, '--port', String(port), '--output', cdpOut]);
+      runNode([CLI_PATH, 'verify-html', '--html', htmlV7, '--shots-dir', shotsDir, '--port', String(port), '--output', cdpOut]);
       const cdp = JSON.parse(fs.readFileSync(cdpOut, 'utf8'));
       assert.equal(cdp.consoleErrors.length, 0, `CDP console errors: ${JSON.stringify(cdp.consoleErrors)}`);
       assert.equal(cdp.issues.length, 0, `CDP issues: ${JSON.stringify(cdp.issues)}`);
-      assert.equal(cdp.dossierChecks, '12/12');
+      assert.equal(cdp.dossierChecks, '23/23');
+      assert.equal(cdp.mapCounts.layeredarch, 4);
       assert.equal(cdp.businessJumps, '3/3');
       assert.equal(cdp.stationsAudited, '3/3');
-      assert.equal(cdp.screenshots.length, 9);
-      console.log(`[8/8] Headless CDP passed (0 errors, 0 overflow, Dossiers=${cdp.dossierChecks}, Shots=${cdp.screenshots.length}).`);
+      assert.equal(cdp.screenshots.length, 12);
+      console.log(`[8/8] Headless CDP passed (0 errors, 0 overflow, Dossiers=${cdp.dossierChecks}, Map4Nodes=${cdp.mapCounts.layeredarch}, Shots=${cdp.screenshots.length}).`);
     }
 
     console.log('ALL SMOKE TESTS PASSED.');

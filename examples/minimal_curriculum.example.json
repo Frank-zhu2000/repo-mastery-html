@@ -5,9 +5,9 @@
     "version": "v1.0.0",
     "commit": "abcdef123",
     "storageKey": "repo_mastery_demoservice_v1",
-    "heroKicker": "🏛️ 融合三大全景蓝图：数据流 + 技术架构 + 业务泳道 · 9 节点模块百科 + 3 站源码通关",
+    "heroKicker": "🏛️ 融合四大全景蓝图：数据流 + 技术架构 + 业务泳道 + 分层协议 · 13 节点模块百科 + 3 站源码通关",
     "heroTitle": "顺着真实架构与数据流，一站一站吃透 DemoService！",
-    "heroSubtitle": "先在下方三张全景图上**单击任意节点**展开图下/全屏 6 维导读档案，再点击按钮或双击节点进入**「左逐行中文精注源码 ↔ 右 5-STEP 精读工坊」**！"
+    "heroSubtitle": "先在下方四张全景图上**单击任意节点**展开图下/全屏 6 维导读档案并联动右侧**全景源码目录**，再点击按钮或双击节点进入**「左源码/目录双页签 ↔ 右 5-STEP 精读工坊」**！"
   },
   "stages": [
     { "idx": 0, "label": "Stage 1 · 接入入口" },
@@ -29,8 +29,8 @@
   ],
   "dataFlow": {
     "flows": [
-      { "id": "df_1", "from": "df_in", "to": "df_proc", "label": "已鉴权上下文", "variant": "emphasis" },
-      { "id": "df_2", "from": "df_proc", "to": "df_out", "label": "流事件与快照", "variant": "emphasis" }
+      { "id": "df_1", "from": "df_in", "to": "df_proc", "label": "已鉴权上下文", "variant": "emphasis", "execMode": "sync", "seq": 1 },
+      { "id": "df_2", "from": "df_proc", "to": "df_out", "label": "流事件与快照", "variant": "emphasis", "execMode": "sync", "seq": 1 }
     ]
   },
   "techArch": {
@@ -70,8 +70,8 @@
       { "kind": "region", "label": "在线处理核心边界", "wraps": ["api", "core"] }
     ],
     "connections": [
-      { "id": "c1", "from": "api", "to": "core", "label": "路由转发", "variant": "emphasis" },
-      { "id": "c2", "from": "core", "to": "store", "label": "状态落库", "variant": "default" }
+      { "id": "c1", "from": "api", "to": "core", "label": "路由转发", "returnLabel": "流式响应", "variant": "emphasis", "execMode": "sync", "seq": 1 },
+      { "id": "c2", "from": "core", "to": "store", "label": "状态落库", "returnLabel": "落库ACK", "variant": "default", "execMode": "sync", "seq": 1 }
     ],
     "compToStation": {
       "api": { "stationId": "s1", "role": "承接外部请求并校验上下文" },
@@ -99,8 +99,8 @@
       { "id": "bn_store", "lane": "lane_db", "col": 2, "type": "database", "label": "凭据表落库", "sublabel": "UNIQUE 约束", "tag": "落库", "sources": [{ "path": "migrations/001.sql", "line": 1, "end_line": 18 }] }
     ],
     "edges": [
-      { "id": "be1", "from": "bn_in", "to": "bn_core", "label": "透传上下文", "variant": "emphasis" },
-      { "id": "be2", "from": "bn_core", "to": "bn_store", "label": "落库留痕", "variant": "default" }
+      { "id": "be1", "from": "bn_in", "to": "bn_core", "label": "透传上下文", "variant": "emphasis", "execMode": "sync", "seq": 1 },
+      { "id": "be2", "from": "bn_core", "to": "bn_store", "label": "落库留痕", "variant": "default", "execMode": "sync", "seq": 1 }
     ],
     "nodeToLearn": {
       "bn_in": { "stationId": "s1", "wbModuleId": "m_core", "tracks": ["main"], "role": "入口请求校验与路由分发" },
@@ -111,6 +111,31 @@
       { "id": "all", "label": "全部业务流 (3 节点)" },
       { "id": "main", "label": "⚡ 主干路径" }
     ]
+  },
+  "layeredArch": {
+    "layers": [
+      { "id": "L1", "code": "L1", "label": "渠道接入与网关层", "variant": "emphasis" },
+      { "id": "L2", "code": "L2", "label": "核心编排服务层", "variant": "default" },
+      { "id": "L3", "code": "L3", "label": "持久化存储层", "variant": "dashed" }
+    ],
+    "nodes": [
+      { "id": "la_client", "layerId": "L1", "col": 0, "colSpan": 1, "type": "frontend", "label": "多端调用客户端", "sublabel": "HTTP · SSE Client", "tag": "调用入口", "sources": [{ "path": "src/gateway.go", "line": 1, "end_line": 10 }] },
+      { "id": "la_gw", "layerId": "L1", "col": 1, "colSpan": 1, "type": "security", "label": "租户鉴权网关", "sublabel": "Header · RequestID", "tag": "安全门禁", "sources": [{ "path": "src/gateway.go", "line": 11, "end_line": 20 }] },
+      { "id": "la_factory", "layerId": "L2", "col": 0, "colSpan": 2, "type": "backend", "label": "流管理器工厂引擎", "sublabel": "StreamManager · Redis / Memory", "tag": "核心编排", "sources": [{ "path": "src/factory.go", "line": 1, "end_line": 25 }] },
+      { "id": "la_db", "layerId": "L3", "col": 0, "colSpan": 2, "type": "database", "label": "多租户关系主库", "sublabel": "UNIQUE(tenant_id, item_name) · Index", "tag": "存储底座", "sources": [{ "path": "migrations/001.sql", "line": 1, "end_line": 18 }] }
+    ],
+    "edges": [
+      { "id": "le_1", "from": "la_client", "to": "la_gw", "label": "HTTP JSON", "returnLabel": "SSE 流返回", "variant": "emphasis", "execMode": "sync", "seq": 1 },
+      { "id": "le_2", "from": "la_gw", "to": "la_factory", "label": "ChatContext", "returnLabel": "Stream句柄", "variant": "emphasis", "execMode": "sync", "seq": 1 },
+      { "id": "le_3", "from": "la_factory", "to": "la_db", "label": "SQL 事务", "returnLabel": "主键与状态", "variant": "default", "execMode": "sync", "seq": 1 },
+      { "id": "le_4", "from": "la_gw", "to": "la_db", "label": "审计与探活", "variant": "dashed", "execMode": "async", "seq": 2 }
+    ],
+    "nodeToLearn": {
+      "la_client": { "stationId": "s1", "wbModuleId": "m_core", "role": "L1 外部客户端发起带租户头与追踪号的请求" },
+      "la_gw": { "stationId": "s1", "wbModuleId": "m_core", "role": "L1 入口网关做租户强制校验与协议收敛" },
+      "la_factory": { "stationId": "s2", "wbModuleId": "m_core", "role": "L2 核心工厂按环境装配流管理器驱动" },
+      "la_db": { "stationId": "s3", "wbModuleId": "m_core", "role": "L3 数据库层以联合唯一索引守住多租户一致性" }
+    }
   },
   "overviewDossiers": {
     "dataflow": {
@@ -703,6 +728,148 @@
             }
           ]
       }
+    },
+    "layeredarch": {
+      "la_client": {
+        "role": "【L1 渠道接入层 · 多端调用客户端】承担所有外部交互终端的协议发起职责，向下层网关传递标准化 `HTTP JSON` 与租户上下文头部。",
+        "whyNeed": "将终端发起协议与后端业务解耦，使浏览器、CLI 与三方脚本都能通过统一 HTTP/SSE 契约接入系统，而无需感知 L2 内部流驱动实现。",
+        "problemsSolved": [
+          "屏蔽 **多端协议碎片化**：统一约定请求头与流式响应消费协议。",
+          "降低 **链路排查断档率**：客户端统一透传 `X-Request-ID` 方便端到端对账。"
+        ],
+        "principles": [
+          { "title": "统一 HTTP/SSE 发起契约", "detail": "所有调用端通过单一 JSON 入参与标准 Header 接入 L1 网关。", "anchor": "src/gateway.go:L1-L8" },
+          { "title": "前端追踪号透传约定", "detail": "支持客户端预生成 `X-Request-ID` 并在网关侧保留，打通前后端耗时监控。", "anchor": "src/gateway.go:L13-L17" },
+          { "title": "无状态接入层设计", "detail": "接入端不保存后端流状态，断线后凭上下文标识向网关重新续流。", "anchor": "src/gateway.go:L9-L20" }
+        ],
+        "failureScenarios": [
+          { "severity": "P0", "trigger": "调用端升级后漏传必填 `X-Tenant-ID` 请求头", "prodImpact": "全部请求在 L1 网关被 `400` 拦截，终端出现大面积不可用。", "fallbackOrCheck": "抓包核对请求头并在客户端 SDK 拦截器中强制校验必填 Header。" },
+          { "severity": "P1", "trigger": "弱网环境下客户端未做幂等退避而高频重发同一请求", "prodImpact": "瞬间放大 L1/L2 并发压力并引发重复流会话创建。", "fallbackOrCheck": "在客户端加入 `AbortController` 取消与指数退避重试策略。" }
+        ],
+        "io": {
+          "inSummary": "用户或自动化脚本触发的原始交互指令",
+          "inFields": [
+            { "name": "query", "type": "string", "desc": "待提交的请求正文" },
+            { "name": "tenant_id", "type": "string", "desc": "当前会话所属空间标识" }
+          ],
+          "transform": "组装标准 HTTP 请求头与 JSON 载荷，经同层协议发往 `la_gw` 网关。",
+          "outSummary": "符合 L1 入口契约的 `HTTP JSON` 请求报文",
+          "outFields": [
+            { "name": "X-Tenant-ID", "type": "Header", "desc": "传给网关的租户标识" },
+            { "name": "X-Request-ID", "type": "Header", "desc": "可选的端到端追踪 ID" }
+          ]
+        },
+        "examPoints": ["L1 接入协议收敛", "无状态客户端契约", "端到端追踪号透传"],
+        "interviewQuestions": [
+          { "q": "为什么分层架构要把「多端调用客户端」与「租户鉴权网关」同归 L1 接入层却拆成两个模块？", "focus": "考察信任边界与协议发起/校验职责分离", "a": "客户端位于不可信边缘，负责协议封装与体验；网关位于服务端第一道可信门禁，负责强制校验与清洗。两者同属接入边界但信任等级完全不同，必须明确划清边界。" },
+          { "q": "跨层架构规范为什么禁止 L1 客户端直接越层访问 L3 数据库？", "focus": "考察分层架构防耦合与零信任红线", "a": "一旦客户端直连数据库，不仅鉴权、限流与租户隔离策略全部失效，后续表结构演进也会直接打断所有旧版本客户端。" }
+        ]
+      },
+      "la_gw": {
+        "role": "【L1 渠道接入层 · 租户鉴权网关】作为服务端 L1 唯一可信入口，向上承接 `HTTP JSON`，向下向 L2 输出强类型 `ChatContext`，并经跨层通道执行 L3 探活审计。",
+        "whyNeed": "集中收口鉴权、Header 校验与请求追踪，避免 L2 核心服务层和 L3 数据库层散落重复的参数校验与越权防线。",
+        "problemsSolved": [
+          "建立 **L1→L2 强契约隔离**：把松散的 HTTP 报文提前转为受控的 `ChatContext`。",
+          "统一 **跨层探活与审计入口**：通过虚线旁路通道对 L3 存储健康状态做轻量核验。"
+        ],
+        "principles": [
+          { "title": "Fail-Fast 租户门禁拦截", "detail": "在 L1 入口第一时间拦截缺失 `X-Tenant-ID` 的非法流量，直接响应 `400`。", "anchor": "src/gateway.go:L9-L13" },
+          { "title": "追踪上下文兜底补齐", "detail": "客户端未提供 `X-Request-ID` 时自动补发标准追踪号，确保下层可观测性不中断。", "anchor": "src/gateway.go:L14-L17" },
+          { "title": "协议剥离与结构化下发", "detail": "剥离 `http.Request` 传输层细节，仅向下游 L2 传递精简结构体 `ChatContext`。", "anchor": "src/gateway.go:L18-L20" }
+        ],
+        "failureScenarios": [
+          { "severity": "P0", "trigger": "网关路由误把新接口挂在免鉴权分组，绕过 L1 租户校验", "prodImpact": "未鉴权流量直接打穿到 L2/L3，造成跨租户数据越权访问。", "fallbackOrCheck": "检查 `src/gateway.go:L9-L13` 入口校验挂载点及默认拒绝策略单测。" },
+          { "severity": "P1", "trigger": "跨层探活超时未设短超时上限导致网关 goroutine 堆积", "prodImpact": "L3 短暂抖动反噬 L1 网关连接池，拖慢全部在线接口响应。", "fallbackOrCheck": "为 L1→L3 探活审计旁路增加独立超时与熔断缓存。" }
+        ],
+        "io": {
+          "inSummary": "来自 `la_client` 的未校验 `HTTP JSON` 请求",
+          "inFields": [
+            { "name": "http.Request", "type": "*http.Request", "desc": "原始 HTTP 连接与头部" },
+            { "name": "X-Tenant-ID", "type": "Header", "desc": "待验证租户空间头" }
+          ],
+          "transform": "执行必填租户门禁、补齐追踪 ID 并剥离 HTTP 依赖，向下层投递 `ChatContext`。",
+          "outSummary": "传递给 L2 `la_factory` 的标准 `ChatContext`",
+          "outFields": [
+            { "name": "TenantID", "type": "string", "desc": "已校验租户 ID" },
+            { "name": "RequestID", "type": "string", "desc": "保证非空的追踪 ID" }
+          ]
+        },
+        "examPoints": ["L1→L2 协议剥离", "Fail-Fast 门禁校验", "跨层旁路隔离熔断"],
+        "interviewQuestions": [
+          { "q": "在分层架构中，为什么 L1 网关向 L3 存储的连线标记为虚线旁路，而不走常规主链路？", "focus": "考察同步主链路与异步/探活旁路的分层边界", "a": "核心业务数据必须经 L2 编排层统一治理，禁止网关直接写业务表；虚线旁路仅用于轻量健康检查或异步审计留痕，且需独立超时熔断避免反噬主链路。" },
+          { "q": "如果未来要新增 gRPC 接入入口，L1 网关层与 L2 服务层分别需要改动什么？", "focus": "考察分层解耦带来的扩展性收益", "a": "只需在 L1 新增 gRPC 适配网关把 Protobuf 转换为同样的 `ChatContext`，L2 核心流管理器工厂与 L3 存储层代码零修改即可复用。" }
+        ]
+      },
+      "la_factory": {
+        "role": "【L2 核心编排服务层 · 流管理器工厂引擎】横跨核心服务层承上启下，接收 L1 `ChatContext` 并按部署驱动装配 `StreamManager`，再经 `SQL 事务` 下沉至 L3 持久化。",
+        "whyNeed": "将易变的底层驱动选型（单机内存 vs 集群 Redis）封装在 L2 服务抽象内，使 L1 接入层与 L3 数据库层彻底隔离部署形态差异。",
+        "problemsSolved": [
+          "隔离 **单机轻量与多副本集群实现差异**：通过统一 `StreamManager` 接口向下适配。",
+          "守住 **服务层空指针防线**：未知驱动配置进入 `default` 安全回落，防止 L2 崩溃。"
+        ],
+        "principles": [
+          { "title": "最小接口依赖倒置", "detail": "L2 对外仅暴露 `Publish` 契约，避免驱动细节泄漏到上层业务。", "anchor": "src/factory.go:L5-L7" },
+          { "title": "规范化驱动分派", "detail": "对配置字符串做 `TrimSpace + ToLower` 归一化后路由至对应驱动实现。", "anchor": "src/factory.go:L14-L19" },
+          { "title": "Fail-Safe 默认兜底实现", "detail": "配置异常时自动回落 `MemoryStreamManager` 并记录告警，杜绝运行时 nil panic。", "anchor": "src/factory.go:L20-L24" }
+        ],
+        "failureScenarios": [
+          { "severity": "P0", "trigger": "多副本生产集群因环境变量拼错回落到单机 Memory 驱动", "prodImpact": "跨 Pod 流量无法共享流缓存，用户断线续流必然中断丢内容。", "fallbackOrCheck": "在生产启动探针校验 `NewStreamManager` 生效驱动并禁止静默降级。" },
+          { "severity": "P1", "trigger": "L2 调用 L3 落库事务未做幂等重试，遇瞬时连接闪断即抛错", "prodImpact": "流式输出正常完成但状态未同步入库，导致刷新后状态不一致。", "fallbackOrCheck": "在 L2→L3 写入边界增加有界重试与失败指标告警。" }
+        ],
+        "io": {
+          "inSummary": "L1 网关下发的 `ChatContext` 与运行时驱动配置",
+          "inFields": [
+            { "name": "ChatContext", "type": "struct", "desc": "含租户与追踪 ID 的可信上下文" },
+            { "name": "driver", "type": "string", "desc": "驱动模式开关（`redis`/`memory`）" }
+          ],
+          "transform": "动态实例化 `StreamManager` 驱动并编排流式事件与 L3 事务提交。",
+          "outSummary": "交付 L3 数据库落库的标准化事务记录与流输出",
+          "outFields": [
+            { "name": "StreamManager", "type": "interface", "desc": "已绑定的流驱动实例" },
+            { "name": "PersistRecord", "type": "SQL Row", "desc": "携带 `tenant_id` 的待落库记录" }
+          ]
+        },
+        "examPoints": ["L2 依赖倒置与接口隔离", "配置归一化与 Fail-Safe", "L2→L3 事务边界管理"],
+        "interviewQuestions": [
+          { "q": "为什么分层架构把驱动工厂放在 L2 核心服务层，而不是下沉到 L3 存储层内部？", "focus": "考察服务编排与底层存储的职责边界", "a": "流驱动选型（Redis vs Memory）不仅决定存储位置，还直接影响 L2 的会话生命周期、断线续流与背压策略；将其留在 L2 抽象接口层便于编排层统一控制 SLA。" },
+          { "q": "L2 服务层如何在不改动现有接口的前提下接入第三种流引擎（如 Kafka）？", "focus": "考察开闭原则（OCP）在分层服务中的落地", "a": "只需新增实现 `StreamManager` 接口的 `KafkaStreamManager` 并在 `NewStreamManager` 的 `switch` 中注册一个新分支，L1 网关与 L3 关系库完全零改动。" }
+        ]
+      },
+      "la_db": {
+        "role": "【L3 持久化存储层 · 多租户关系主库】作为全系统最底层的权威状态底座，承接 L2 事务写入与 L1 旁路探活，以 `UNIQUE(tenant_id, item_name)` 与复合索引兜底强一致性。",
+        "whyNeed": "上层网关与流缓存均属于无状态或短期态，必须在 L3 提供 ACID 事务、物理唯一约束与租户前导索引，守住多租户数据不丢、不重、不串的最终底线。",
+        "problemsSolved": [
+          "用 **数据库原子唯一约束** 替代不可靠的应用层“先查后插”，彻底消除并发脏写。",
+          "用 **`(tenant_id, created_at DESC)` 前导复合索引** 保障租户增长后的稳定毫秒查询。"
+        ],
+        "principles": [
+          { "title": "幂等 DDL 建表初始化", "detail": "通过 `CREATE TABLE IF NOT EXISTS` 确保多环境重复启动安全收敛。", "anchor": "migrations/001.sql:L1-L9" },
+          { "title": "租户级联合唯一防重", "detail": "声明 `UNIQUE(tenant_id, item_name)` 兼顾多租户命名独立与同租户并发幂等。", "anchor": "migrations/001.sql:L8-L9" },
+          { "title": "最左前缀复合查询索引", "detail": "以 `tenant_id` 作为首列构建倒序时间索引，避免全表扫与临时文件排序。", "anchor": "migrations/001.sql:L11-L15" }
+        ],
+        "failureScenarios": [
+          { "severity": "P0", "trigger": "上线迁移脚本误删 `UNIQUE(tenant_id, item_name)` 或写成全局唯一", "prodImpact": "前者导致高并发写重复脏行，后者导致租户 A 占用名称后阻塞所有其他租户创建。", "fallbackOrCheck": "检查 `migrations/001.sql:L8-L9` 约束定义及数据库 `\\d items` 索引元数据。" },
+          { "severity": "P1", "trigger": "分页查询条件未带 `tenant_id` 导致 `idx_items_tenant` 复合索引失效", "prodImpact": "数据量上升后退化为全表扫描，拖垮 L3 数据库 CPU 并引发上游超时。", "fallbackOrCheck": "对高频查询执行 `EXPLAIN ANALYZE` 确认命中 `idx_items_tenant` 索引扫描。" }
+        ],
+        "io": {
+          "inSummary": "来自 L2 `la_factory` 的参数化 SQL 事务与 L1 轻量探活查询",
+          "inFields": [
+            { "name": "tenant_id", "type": "VARCHAR(64)", "desc": "强制隔离主键前导列" },
+            { "name": "item_name", "type": "VARCHAR(128)", "desc": "租户空间内唯一条目键" }
+          ],
+          "transform": "执行唯一约束原子校验、ACID 落盘与索引维护，向上层返回权威行状态。",
+          "outSummary": "持久化落库后的权威行记录与约束执行回执",
+          "outFields": [
+            { "name": "id", "type": "INTEGER", "desc": "数据库生成的权威自增主键" },
+            { "name": "created_at", "type": "TIMESTAMP", "desc": "落库时间戳（用于倒序索引）" }
+          ]
+        },
+        "examPoints": ["L3 权威存储防线", "多租户联合唯一约束", "最左前缀复合索引设计"],
+        "interviewQuestions": [
+          { "q": "为什么分层架构将多租户唯一约束强压在 L3 数据库，而不是只在 L2 服务层用分布式锁防重？", "focus": "考察防御纵深与数据一致性兜底思维", "a": "分布式锁可能因 GC 停顿、锁续期失败或运维脚本直写而失效；L3 数据库的 `UNIQUE(tenant_id, item_name)` 是引擎级原子保障，能作为最后一道永不失守的数据红线。" },
+          { "q": "在 `idx_items_tenant(tenant_id, created_at DESC)` 中，把 `created_at` 放第一列会带来什么后果？", "focus": "考察 B-Tree 最左前缀原则与多租户查询性能", "a": "每个在线请求都按 `WHERE tenant_id = ? ORDER BY created_at DESC` 查询，若时间列在前，数据库无法直接定位到单个租户的连续叶子节点区间，高并发下会大量扫描无关租户记录。" }
+        ]
+      }
     }
   },
   "stations": [
@@ -940,5 +1107,67 @@
   ],
   "exam": [
     { "id": "ex1", "q": "为何使用 StreamManager 工厂抽象？", "a": "隔离集群 Redis 与单机内存差异，实现上层业务代码零改动切换。", "stationId": "s2" }
+  ],
+  "scenarios": [
+    {
+      "id": "sc_demo_chat",
+      "title": "🚀 真实请求演练：多租户查询从入口鉴权到落库全流程",
+      "badge": "在线全流程演示",
+      "summary": "演示一条带 X-Tenant-ID 的请求如何完成入口收敛、工厂装配流引擎与数据库唯一索引落库。",
+      "steps": [
+        {
+          "stepNo": 1,
+          "title": "网关校验并封装上下文",
+          "kind": "roundtrip",
+          "nodes": { "dataflow": "s1", "techarch": "api", "businessflow": "bn_in", "layeredarch": "la_gw" },
+          "activeEdge": { "dataflow": "df_1", "techarch": "c1", "businessflow": "be1", "layeredarch": "le_2" },
+          "sourcePath": "src/gateway.go",
+          "sourceAnchor": "src/gateway.go:L9-L20",
+          "inTitle": "HTTP GET 原始请求",
+          "inPayload": "GET /chat?q=查询退货政策\nX-Tenant-ID: tenant_demo",
+          "diffs": [
+            { "op": "guard", "field": "X-Tenant-ID", "note": "必填校验通过，非空放行" },
+            { "op": "add", "field": "RequestID", "note": "兜底注入 req_generated 用于全链路对账" }
+          ],
+          "returnNote": "下游工厂完成装配后向网关返回可写 Stream 句柄。",
+          "outTitle": "标准化 ChatContext",
+          "outPayload": "{\"TenantID\":\"tenant_demo\",\"RequestID\":\"req_generated\",\"Query\":\"查询退货政策\"}"
+        },
+        {
+          "stepNo": 2,
+          "title": "工厂装配流管理器驱动",
+          "kind": "roundtrip",
+          "nodes": { "dataflow": "s2", "techarch": "core", "businessflow": "bn_core", "layeredarch": "la_factory" },
+          "activeEdge": { "dataflow": "df_2", "techarch": "c2", "businessflow": "be2", "layeredarch": "le_3" },
+          "sourcePath": "src/factory.go",
+          "sourceAnchor": "src/factory.go:L12-L25",
+          "inTitle": "ChatContext + driver=redis",
+          "inPayload": "{\"driver\":\"redis\",\"TenantID\":\"tenant_demo\",\"RequestID\":\"req_generated\"}",
+          "diffs": [
+            { "op": "mod", "field": "driver", "note": "清洗空格并转小写命中 redis 分支" },
+            { "op": "add", "field": "StreamManager", "note": "返回 RedisStreamManager 实例" }
+          ],
+          "returnNote": "数据库完成 UNIQUE 校验落库后返回主键与状态 ACK。",
+          "outTitle": "已绑定的流句柄与落库命令",
+          "outPayload": "{\"mode\":\"redis\",\"stream_key\":\"stream:tenant_demo:req_generated\",\"persist_item\":\"prod_api_token\"}"
+        },
+        {
+          "stepNo": 3,
+          "title": "租户联合唯一落库交付",
+          "kind": "deliver",
+          "nodes": { "dataflow": "s3", "techarch": "store", "businessflow": "bn_store", "layeredarch": "la_db" },
+          "sourcePath": "migrations/001.sql",
+          "sourceAnchor": "migrations/001.sql:L1-L18",
+          "inTitle": "PersistItemCommand",
+          "inPayload": "{\"tenant_id\":\"tenant_demo\",\"item_name\":\"prod_api_token\",\"status\":\"active\"}",
+          "diffs": [
+            { "op": "guard", "field": "UNIQUE(tenant_id,item_name)", "note": "原子拦并发重名写" },
+            { "op": "ret", "field": "id=1024", "note": "向调用方返回权威落库记录与响应 ACK" }
+          ],
+          "outTitle": "落库行记录 + 客户端响应",
+          "outPayload": "{\"id\":1024,\"tenant_id\":\"tenant_demo\",\"status\":\"active\",\"ack\":true}"
+        }
+      ]
+    }
   ]
 }

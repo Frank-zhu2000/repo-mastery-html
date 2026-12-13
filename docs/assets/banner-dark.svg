@@ -55,13 +55,13 @@
     <!-- 4 Feature Pills -->
     <g transform="translate(0, 202)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="12" font-weight="700">
       <rect x="0" y="0" width="166" height="28" rx="14" fill="#0c2638" stroke="#38bdf8" stroke-opacity="0.6"/>
-      <text x="83" y="18.5" text-anchor="middle" fill="#bae6fd">三大蓝图 · 6维档案</text>
+      <text x="83" y="18.5" text-anchor="middle" fill="#bae6fd">四大蓝图 · 6维档案</text>
 
       <rect x="176" y="0" width="150" height="28" rx="14" fill="#0b2b24" stroke="#34d399" stroke-opacity="0.6"/>
       <text x="251" y="18.5" text-anchor="middle" fill="#d1fae5">100% 逐行中文精注</text>
 
       <rect x="336" y="0" width="150" height="28" rx="14" fill="#22163b" stroke="#a78bfa" stroke-opacity="0.6"/>
-      <text x="411" y="18.5" text-anchor="middle" fill="#ede9fe">I/O 契约与故障推演</text>
+      <text x="411" y="18.5" text-anchor="middle" fill="#ede9fe">场景演化与双向返程</text>
 
       <rect x="496" y="0" width="136" height="28" rx="14" fill="#2f200c" stroke="#fbbf24" stroke-opacity="0.6"/>
       <text x="564" y="18.5" text-anchor="middle" fill="#fef3c7">CDP 零溢出校验</text>

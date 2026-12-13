@@ -100,12 +100,13 @@ function mergeOverviewDossiers(curriculum, dossiersDir) {
     dataflow: { ...(curriculum.overviewDossiers?.dataflow || {}) },
     techarch: { ...(curriculum.overviewDossiers?.techarch || {}) },
     businessflow: { ...(curriculum.overviewDossiers?.businessflow || {}) },
+    layeredarch: { ...(curriculum.overviewDossiers?.layeredarch || {}) },
   };
   if (dossiersDir) {
     const dir = path.resolve(dossiersDir);
     if (!fs.existsSync(dir)) die(`Dossiers directory not found: ${dir}`);
     let loadedFiles = 0;
-    for (const key of ['dataflow', 'techarch', 'businessflow']) {
+    for (const key of ['dataflow', 'techarch', 'businessflow', 'layeredarch']) {
       const fp = path.join(dir, `${key}.json`);
       if (!fs.existsSync(fp)) continue;
       let obj;
@@ -119,7 +120,7 @@ function mergeOverviewDossiers(curriculum, dossiersDir) {
       hasAny = true;
     }
     if (loadedFiles === 0) {
-      die(`Dossiers directory "${dir}" contains none of dataflow.json, techarch.json, businessflow.json`);
+      die(`Dossiers directory "${dir}" contains none of dataflow.json, techarch.json, businessflow.json, layeredarch.json`);
     }
   }
   return hasAny ? merged : null;
@@ -129,18 +130,23 @@ function isNonEmptyStr(v) {
   return typeof v === 'string' && v.trim().length > 0;
 }
 
-function validateOverviewDossiers(curriculum, dossiers, { allowLegacyOverview = false } = {}) {
+function validateOverviewDossiers(curriculum, dossiers, { allowLegacyOverview = false, allowLegacy3Maps = false } = {}) {
+  const hasLayered = Boolean(curriculum.layeredArch?.layers?.length && curriculum.layeredArch?.nodes?.length);
   const specs = [
     { name: 'dataflow', expectedIds: (curriculum.stations || []).map((s) => s.id) },
     { name: 'techarch', expectedIds: (curriculum.techArch?.components || []).map((c) => c.id) },
     { name: 'businessflow', expectedIds: (curriculum.businessFlow?.nodes || []).map((n) => n.id) },
   ];
+  if (hasLayered) {
+    specs.push({ name: 'layeredarch', expectedIds: (curriculum.layeredArch?.nodes || []).map((n) => n.id) });
+  }
   const expectedCounts = {
     dataflow: specs[0].expectedIds.length,
     techarch: specs[1].expectedIds.length,
     businessflow: specs[2].expectedIds.length,
+    layeredarch: hasLayered ? specs[3].expectedIds.length : 0,
   };
-  const totalExpected = expectedCounts.dataflow + expectedCounts.techarch + expectedCounts.businessflow;
+  const totalExpected = expectedCounts.dataflow + expectedCounts.techarch + expectedCounts.businessflow + expectedCounts.layeredarch;
 
   if (!dossiers) {
     if (allowLegacyOverview) {
@@ -148,7 +154,7 @@ function validateOverviewDossiers(curriculum, dossiers, { allowLegacyOverview = 
       return {
         skipped: true,
         expectedCounts,
-        actualCounts: { dataflow: 0, techarch: 0, businessflow: 0 },
+        actualCounts: { dataflow: 0, techarch: 0, businessflow: 0, layeredarch: 0 },
         totalExpected,
         uniqueRoles: 0,
         errors: [],
@@ -157,16 +163,19 @@ function validateOverviewDossiers(curriculum, dossiers, { allowLegacyOverview = 
     return {
       skipped: false,
       expectedCounts,
-      actualCounts: { dataflow: 0, techarch: 0, businessflow: 0 },
+      actualCounts: { dataflow: 0, techarch: 0, businessflow: 0, layeredarch: 0 },
       totalExpected,
       uniqueRoles: 0,
-      errors: ['Missing overviewDossiers! Provide overviewDossiers.{dataflow,techarch,businessflow} in curriculum.json, pass --dossiers-dir <dir>, or pass --allow-legacy-overview for legacy v5 JSON.'],
+      errors: ['Missing overviewDossiers! Provide overviewDossiers.{dataflow,techarch,businessflow,layeredarch} in curriculum.json, pass --dossiers-dir <dir>, or pass --allow-legacy-overview for legacy v5 JSON.'],
     };
   }
 
   const errors = [];
+  if (!hasLayered && !allowLegacy3Maps && !allowLegacyOverview) {
+    errors.push('Missing layeredArch (Map 4 L1–LN layered architecture)! Provide curriculum.layeredArch + overviewDossiers.layeredarch, or pass --allow-legacy-3maps for legacy v6 3-map JSON.');
+  }
   const seenRoles = new Map();
-  const actualCounts = { dataflow: 0, techarch: 0, businessflow: 0 };
+  const actualCounts = { dataflow: 0, techarch: 0, businessflow: 0, layeredarch: 0 };
 
   for (const spec of specs) {
     const map = dossiers[spec.name];
@@ -453,7 +462,10 @@ function cmdVerifyNotes(opts) {
 function cmdVerifyDossiers(opts) {
   const curriculum = readJson(path.resolve(opts.curriculum || die('Missing --curriculum')));
   const mergedDossiers = mergeOverviewDossiers(curriculum, opts['dossiers-dir']);
-  const res = validateOverviewDossiers(curriculum, mergedDossiers, { allowLegacyOverview: false });
+  const res = validateOverviewDossiers(curriculum, mergedDossiers, {
+    allowLegacyOverview: false,
+    allowLegacy3Maps: Boolean(opts['allow-legacy-3maps']),
+  });
 
   const report = {
     expectedCounts: res.expectedCounts,
@@ -471,7 +483,7 @@ function cmdVerifyDossiers(opts) {
   }
 
   console.log(
-    `Dossiers verification: dataflow=${res.actualCounts.dataflow}/${res.expectedCounts.dataflow} techarch=${res.actualCounts.techarch}/${res.expectedCounts.techarch} businessflow=${res.actualCounts.businessflow}/${res.expectedCounts.businessflow} uniqueRoles=${res.uniqueRoles}/${res.totalExpected} ERRORS=${res.errors.length}`
+    `Dossiers verification: dataflow=${res.actualCounts.dataflow}/${res.expectedCounts.dataflow} techarch=${res.actualCounts.techarch}/${res.expectedCounts.techarch} businessflow=${res.actualCounts.businessflow}/${res.expectedCounts.businessflow} layeredarch=${res.actualCounts.layeredarch}/${res.expectedCounts.layeredarch} uniqueRoles=${res.uniqueRoles}/${res.totalExpected} ERRORS=${res.errors.length}`
   );
   if (res.errors.length > 0) {
     res.errors.slice(0, 30).forEach((e) => console.error('  - ' + e));
@@ -482,10 +494,92 @@ function cmdVerifyDossiers(opts) {
 // =========================================================================
 // SUBCOMMAND 5: build
 // =========================================================================
-function validateCurriculumSchema(c) {
+function validateCurriculumSchema(c, { allowLegacy3Maps = false, allowLegacyOverview = false, allowLegacyScenarios = false } = {}) {
   const req = ['meta', 'stages', 'flows', 'techArch', 'dataFlow', 'businessFlow', 'stations', 'workbenchModules', 'pitch', 'skipGuide', 'exam'];
   for (const k of req) if (!c[k]) die(`curriculum.json missing required top-level key: "${k}"`);
   if (!c.stations.length) die('curriculum.json has 0 stations');
+  const stationIdSet = new Set(c.stations.map((s) => s.id));
+  if (!c.layeredArch) {
+    if (!allowLegacy3Maps && !allowLegacyOverview) {
+      die('curriculum.json missing required top-level key: "layeredArch" (Map 4 L1–LN layered architecture). Provide layeredArch or pass --allow-legacy-3maps for legacy 3-map JSON.');
+    }
+  } else {
+    const la = c.layeredArch;
+    if (!Array.isArray(la.layers) || la.layers.length < 2) die('layeredArch.layers must contain at least 2 layers (e.g. L1..LN)');
+    if (!Array.isArray(la.nodes) || la.nodes.length < 2) die('layeredArch.nodes must contain at least 2 nodes');
+    const layerIds = new Set();
+    for (const ly of la.layers) {
+      if (!isNonEmptyStr(ly?.id) || !isNonEmptyStr(ly?.label)) die(`layeredArch layer missing id/label: ${JSON.stringify(ly)}`);
+      if (layerIds.has(ly.id)) die(`layeredArch duplicate layer id: ${ly.id}`);
+      layerIds.add(ly.id);
+    }
+    const nodeIds = new Set();
+    for (const n of la.nodes) {
+      if (!isNonEmptyStr(n?.id) || !isNonEmptyStr(n?.label)) die(`layeredArch node missing id/label: ${JSON.stringify(n)}`);
+      if (!layerIds.has(n.layerId)) die(`layeredArch node "${n.id}" references unknown layerId "${n.layerId}"`);
+      if (nodeIds.has(n.id)) die(`layeredArch duplicate node id: ${n.id}`);
+      nodeIds.add(n.id);
+    }
+    for (const e of (la.edges || [])) {
+      if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) {
+        die(`layeredArch edge "${e.id || ''}" references unknown node(s): ${e.from} -> ${e.to}`);
+      }
+    }
+    for (const [nid, info] of Object.entries(la.nodeToLearn || {})) {
+      if (info?.stationId && !stationIdSet.has(info.stationId)) {
+        die(`layeredArch.nodeToLearn["${nid}"] references unknown stationId "${info.stationId}"`);
+      }
+    }
+  }
+  const VALID_EXEC_MODES = new Set(['sync', 'async', 'parallel', 'conditional']);
+  const validateExecEdges = (edges, mapName) => {
+    for (const e of (edges || [])) {
+      if (e.execMode !== undefined && !VALID_EXEC_MODES.has(String(e.execMode).toLowerCase())) {
+        die(`${mapName} edge "${e.id || `${e.from}->${e.to}`}" has invalid execMode "${e.execMode}" (allowed: sync | async | parallel | conditional)`);
+      }
+      if (e.seq !== undefined && (!Number.isInteger(e.seq) || e.seq < 1)) {
+        die(`${mapName} edge "${e.id || `${e.from}->${e.to}`}" has invalid seq "${e.seq}" (must be positive integer >= 1)`);
+      }
+      if (e.returnLabel !== undefined && typeof e.returnLabel !== 'string') {
+        die(`${mapName} edge "${e.id || `${e.from}->${e.to}`}" has non-string returnLabel`);
+      }
+    }
+  };
+  validateExecEdges(c.dataFlow?.flows, 'dataFlow.flows');
+  validateExecEdges(c.techArch?.connections, 'techArch.connections');
+  validateExecEdges(c.businessFlow?.edges, 'businessFlow.edges');
+  if (c.layeredArch) validateExecEdges(c.layeredArch.edges, 'layeredArch.edges');
+
+  const VALID_DIFF_OPS = new Set(['add', 'mod', 'guard', 'ret']);
+  if (c.scenarios === undefined) {
+    if (!allowLegacyScenarios && !allowLegacyOverview && !allowLegacy3Maps) {
+      die('curriculum.json missing required top-level key: "scenarios" (end-to-end real-world scenario walkthrough with step-by-step Input/Diff/Output data evolution & sourcePath directory sync). Author at least 1 concrete scenario for the target repo, or pass --allow-legacy-scenarios for legacy JSON.');
+    }
+  } else {
+    if (!Array.isArray(c.scenarios) || !c.scenarios.length) die('curriculum.json "scenarios" must be a non-empty array (at least 1 real-world scenario)');
+    for (const sc of c.scenarios) {
+      if (!isNonEmptyStr(sc?.id) || !isNonEmptyStr(sc?.title) || !Array.isArray(sc?.steps) || sc.steps.length < 3) {
+        die(`Invalid scenario entry (requires id, title, and >=3 steps[]): ${JSON.stringify(sc?.id || sc)}`);
+      }
+      for (const stp of sc.steps) {
+        if (!isNonEmptyStr(stp?.title) || !isNonEmptyStr(stp?.inPayload) || !isNonEmptyStr(stp?.outPayload)) {
+          die(`Scenario "${sc.id}" step "${stp?.title || ''}" missing required title/inPayload/outPayload`);
+        }
+        if (!Array.isArray(stp?.diffs) || !stp.diffs.length) {
+          die(`Scenario "${sc.id}" step "${stp.title}" must provide at least 1 structured diff entry in diffs[] ({ op, field, note })`);
+        }
+        for (const df of stp.diffs) {
+          if (!VALID_DIFF_OPS.has(String(df?.op || '').toLowerCase()) || !isNonEmptyStr(df?.field) || !isNonEmptyStr(df?.note)) {
+            die(`Scenario "${sc.id}" step "${stp.title}" has invalid diff entry (op must be add|mod|guard|ret with non-empty field & note)`);
+          }
+        }
+        if (!isNonEmptyStr(stp?.sourcePath)) {
+          die(`Scenario "${sc.id}" step "${stp.title}" missing required sourcePath for right-side panoramic directory sync`);
+        }
+      }
+    }
+  }
+
   for (const st of c.stations) {
     if (!st.whyBlock?.painPoint || !st.whyBlock?.analogy || !st.whyBlock?.avoidRabbitHole) {
       die(`Station ${st.id} missing required whyBlock.{painPoint, analogy, avoidRabbitHole}`);
@@ -509,10 +603,14 @@ function cmdBuild(opts) {
     die(`Refusing to overwrite existing HTML "${outputHtml}" (version preservation rule!). Use a new versioned filename (e.g. -v2.html) or pass --force.`);
   }
 
-  validateCurriculumSchema(curriculum);
+  const allowLegacyOverview = Boolean(opts['allow-legacy-overview']);
+  const allowLegacy3Maps = Boolean(opts['allow-legacy-3maps']);
+  const allowLegacyScenarios = Boolean(opts['allow-legacy-scenarios']);
+  validateCurriculumSchema(curriculum, { allowLegacy3Maps, allowLegacyOverview, allowLegacyScenarios });
   const mergedDossiers = mergeOverviewDossiers(curriculum, opts['dossiers-dir']);
   const dossierRes = validateOverviewDossiers(curriculum, mergedDossiers, {
-    allowLegacyOverview: Boolean(opts['allow-legacy-overview']),
+    allowLegacyOverview,
+    allowLegacy3Maps,
   });
   if (dossierRes.errors.length > 0) {
     dossierRes.errors.slice(0, 30).forEach((e) => console.error('  DOSSIER ERR:', e));
@@ -575,8 +673,19 @@ function cmdBuild(opts) {
   fs.mkdirSync(path.dirname(outputHtml), { recursive: true });
   fs.writeFileSync(outputHtml, html, 'utf8');
   console.log(`Generated: ${outputHtml} (${Buffer.byteLength(html, 'utf8')} bytes)`);
+  const laSummary = curriculum.layeredArch?.nodes?.length
+    ? ` | LayeredArch=${curriculum.layeredArch.layers.length} layers/${curriculum.layeredArch.nodes.length} nodes`
+    : '';
+  const scList = Array.isArray(curriculum.scenarios) ? curriculum.scenarios : [];
+  const scSteps = scList.reduce((acc, s) => acc + (s.steps?.length || 0), 0);
+  const retEdges = [
+    ...(curriculum.dataFlow?.flows || []),
+    ...(curriculum.techArch?.connections || []),
+    ...(curriculum.businessFlow?.edges || []),
+    ...(curriculum.layeredArch?.edges || []),
+  ].filter((e) => isNonEmptyStr(e?.returnLabel)).length;
   console.log(
-    `Summary: DataFlow=${hydratedStations.length} stations | TechArch=${curriculum.techArch.components.length} comps | BusinessFlow=${curriculum.businessFlow.nodes.length} nodes | Dossiers=${dossierRes.skipped ? 'legacy' : dossierRes.totalExpected} | Workbench=${hydratedWorkbench.length} views | AnnotatedLines=${checkedLines} (100%)`
+    `Summary: DataFlow=${hydratedStations.length} stations | TechArch=${curriculum.techArch.components.length} comps | BusinessFlow=${curriculum.businessFlow.nodes.length} nodes${laSummary} | Dossiers=${dossierRes.skipped ? 'legacy' : dossierRes.totalExpected} | Scenarios=${scList.length} (${scSteps} steps) | ReturnEdges=${retEdges} | Workbench=${hydratedWorkbench.length} views | AnnotatedLines=${checkedLines} (100%)`
   );
 }
 
@@ -828,7 +937,7 @@ function inspectSvgOverflow(svgSelector, label) {
     const chip = g.querySelector('text.node-src-chip');
     const tagBg = g.querySelector('rect.node-tag-bg');
     const tagTx = g.querySelector('text.node-tag-tx');
-    const nid = g.dataset.stid || g.dataset.compId || g.dataset.bizId || g.dataset.stepId || g.dataset.nodeId || title?.textContent || '?';
+    const nid = g.dataset.stid || g.dataset.compId || g.dataset.bizId || g.dataset.laId || g.dataset.stepId || g.dataset.nodeId || title?.textContent || '?';
 
     if (title) {
       const tb = title.getBBox();
@@ -906,7 +1015,8 @@ async function cmdVerifyHtml(opts) {
       shots.push(p);
     };
 
-    // 1. Overview 3 Maps + v6 Dossier Deck / Fullscreen Modal / Anti-misclick / Topology Highlighting
+    // 1. Overview Maps (3 or 4) + Dossier Deck / Fullscreen Modal / Anti-misclick / Topology Highlighting
+    const hasLayeredArch = await cdp.eval(`Boolean(DATA.layeredArch?.layers?.length && DATA.layeredArch?.nodes?.length)`);
     const hasDossiers = await cdp.eval(`Boolean(DATA.overviewDossiers && DATA.overviewDossiers.dataflow && DATA.overviewDossiers.techarch && DATA.overviewDossiers.businessflow)`);
     const stationIds = await cdp.eval(`(DATA.stations || []).map(s => s.id)`);
     const dfRes = await checkSvg('#dfBlueprintSvg', 'Map1:DataFlow');
@@ -1076,6 +1186,69 @@ async function cmdVerifyHtml(opts) {
       })()`);
       recordCheck(taCheck.ok, `Map2:TechArch click/dossier/neighbor check failed: ${JSON.stringify(taCheck)}`);
 
+      // Map 2 execution sequence badges, dossier timeline, ▶ 按序演示 replay, and View 1 right directory dock linkage
+      const execAndDockRes = await cdp.eval(`(() => {
+        const hasLegend = Boolean(document.querySelector('#viewOverview .bp-exec-legend'));
+        const edgesWithMeta = document.querySelectorAll('#techArchSvg .arch-edge[data-exec-mode][data-exec-seq]').length;
+        const seqRows = document.querySelectorAll('#overviewDossierDeck .dos-seq-row').length;
+        const playBtn = document.querySelector('#overviewDossierDeck [data-dos-play-seq="1"]');
+        let replayOk = true;
+        if (playBtn) {
+          playBtn.click();
+          const started = Boolean(ui.seqReplayActive);
+          playBtn.click();
+          const stopped = !ui.seqReplayActive;
+          replayOk = started && stopped;
+        }
+        const hasTree = Boolean(getTreeIndex());
+        let dockOk = true;
+        let toggleOk = true;
+        let reverseOk = true;
+        if (hasTree) {
+          const dock = document.getElementById('ovDirDock');
+          const primaryRow = document.querySelector('#ovDirTable tr.dir-primary-hit');
+          dockOk = Boolean(dock && primaryRow);
+          // Click another clickable directory row mapped to a different component -> reverse highlight
+          const otherRow = [...document.querySelectorAll('#ovDirTable tr.code-row.dir-clickable')]
+            .find(r => r.dataset.ldirOv && r.dataset.ldirOv !== ui.selectedTechCompId);
+          if (otherRow) {
+            const wantId = otherRow.dataset.ldirOv;
+            otherRow.click();
+            reverseOk = ui.view === 'overview' && ui.blueprintMode === 'techarch' && ui.selectedTechCompId === wantId;
+          }
+          const tBtn = document.getElementById('btnToggleOvDir');
+          tBtn?.click();
+          const closed = !document.getElementById('ovDirDock');
+          document.getElementById('btnToggleOvDir')?.click();
+          const reopened = Boolean(document.getElementById('ovDirDock'));
+          toggleOk = closed && reopened;
+        }
+        return {
+          ok: hasLegend && edgesWithMeta > 0 && seqRows > 0 && replayOk && dockOk && reverseOk && toggleOk,
+          hasLegend, edgesWithMeta, seqRows, replayOk, dockOk, reverseOk, toggleOk
+        };
+      })()`);
+      recordCheck(execAndDockRes.ok, `Map2 execution-order/replay/View1-dir-dock check failed: ${JSON.stringify(execAndDockRes)}`);
+
+      // Map 2 top-right ▶ 按序演示 button + bidirectional return tracks check
+      const hdrReplayRes = await cdp.eval(`(() => {
+        const srcComp = (DATA.techArch?.connections || [])[0]?.from || DATA.techArch?.components?.[0]?.id;
+        if (srcComp) selectOverviewModule('techarch', srcComp, { expand: true });
+        const hdrBtn = document.getElementById('btnHeaderPlaySeq');
+        const hasReturnInData = (DATA.techArch?.connections || []).some(c => Boolean(c.returnLabel));
+        const retPaths = document.querySelectorAll('#techArchSvg .edge-return-path').length;
+        let hdrOk = Boolean(hdrBtn);
+        if (hdrBtn) {
+          hdrBtn.click();
+          const on = Boolean(ui.seqReplayActive);
+          hdrBtn.click();
+          const off = !ui.seqReplayActive;
+          hdrOk = on && off;
+        }
+        return { ok: hdrOk && (!hasReturnInData || retPaths > 0), hdrOk, hasReturnInData, retPaths };
+      })()`);
+      recordCheck(hdrReplayRes.ok, `Map2 top-right replay & bidirectional return track check failed: ${JSON.stringify(hdrReplayRes)}`);
+
       // Ctrl+K global search for Map 2 component by examPoints / role -> jump to Map 2 & expand dossier
       const searchTechOk = await cdp.eval(`(() => {
         const comps = DATA.techArch?.components || [];
@@ -1139,6 +1312,118 @@ async function cmdVerifyHtml(opts) {
       else issues.push(`BusinessFlow node ${bid} anti-misclick/CTA jump failed`);
     }
 
+    // Map 4: LayeredArch (L1..LN horizontal bands + cross-layer protocol routing + 6-dim dossier)
+    let laRes = null;
+    if (hasLayeredArch) {
+      await cdp.eval(`ui.blueprintMode = 'layeredarch'; ui.layeredFilter = 'all'; setView('overview');`);
+      await sleep(220);
+      laRes = await checkSvg('#layeredArchSvg', 'Map4:LayeredArch');
+      await saveShot('shot_10_dark_layeredarch.png');
+
+      if (hasDossiers) {
+        const laClickRes = await cdp.eval(`(() => {
+          const nodes = DATA.layeredArch?.nodes || [];
+          if (!nodes.length) return { ok: false, reason: 'no layered nodes' };
+          const nid = nodes[0].id;
+          const g1 = document.querySelector('#layeredArchSvg .arch-node[data-la-id="' + nid + '"]');
+          g1?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+          const g2 = document.querySelector('#layeredArchSvg .arch-node[data-la-id="' + nid + '"]');
+          g2?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+          const cards = document.querySelectorAll('#overviewDossierDeck .dos-card').length;
+          const roleRaw = (DATA.overviewDossiers?.layeredarch?.[nid]?.role || '').replace(/[\`*]/g, '').replace(/\\s+/g, ' ').trim();
+          const roleBox = (document.querySelector('#overviewDossierDeck .dos-role-box')?.textContent || '').replace(/\\s+/g, ' ').trim();
+          const hasBand = document.querySelectorAll('#layeredArchSvg .la-band-bg').length === (DATA.layeredArch?.layers?.length || 0);
+          return { ok: ui.view === 'overview' && cards === 5 && hasBand && roleRaw.length > 0 && roleBox.includes(roleRaw.slice(0, 18)), view: ui.view, cards, hasBand };
+        })()`);
+        recordCheck(laClickRes.ok, `Map4:LayeredArch anti-misclick/dossier/band check failed: ${JSON.stringify(laClickRes)}`);
+
+        const laFilterNbRes = await cdp.eval(`(() => {
+          const layers = DATA.layeredArch?.layers || [];
+          const nodes = DATA.layeredArch?.nodes || [];
+          const edges = DATA.layeredArch?.edges || [];
+          if (layers.length < 2) return { ok: true };
+          const crossEdge = edges.find(e => {
+            const a = nodes.find(n => n.id === e.from);
+            const b = nodes.find(n => n.id === e.to);
+            return a && b && a.layerId !== b.layerId;
+          });
+          if (!crossEdge) return { ok: true };
+          const srcNode = nodes.find(n => n.id === crossEdge.from);
+          const dstNode = nodes.find(n => n.id === crossEdge.to);
+          selectOverviewModule('layeredarch', srcNode.id, { expand: true });
+          const fltBtn = document.querySelector('.flt-pill[data-lflt="' + srcNode.layerId + '"]');
+          fltBtn?.click();
+          const filteredOk = ui.layeredFilter === srcNode.layerId;
+          const chip = document.querySelector('#overviewDossierDeck .dos-neighbor-chip[data-dos-jump-id="' + dstNode.id + '"]');
+          if (!chip) return { ok: false, reason: 'missing neighbor chip for ' + dstNode.id, filteredOk };
+          chip.click();
+          return { ok: filteredOk && ui.selectedLayeredNodeId === dstNode.id && ui.layeredFilter === 'all' && ui.view === 'overview', filteredOk, selected: ui.selectedLayeredNodeId, flt: ui.layeredFilter };
+        })()`);
+        recordCheck(laFilterNbRes.ok, `Map4:LayeredArch layer filter & cross-layer neighbor jump failed: ${JSON.stringify(laFilterNbRes)}`);
+
+        const laModalNavRes = await cdp.eval(`(() => {
+          if ((DATA.layeredArch?.nodes || []).length <= 1) return { ok: true };
+          const beforeId = ui.selectedLayeredNodeId;
+          document.querySelector('#overviewDossierDeck [data-dos-open-modal="1"]')?.click();
+          const opened = Boolean(document.getElementById('dossierModal')?.classList.contains('open') && document.querySelectorAll('#dossierModalBox .dos-card').length === 5);
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+          const moved = ui.selectedLayeredNodeId !== beforeId;
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          const closed = !document.getElementById('dossierModal')?.classList.contains('open');
+          return { ok: opened && moved && closed, opened, moved, closed };
+        })()`);
+        recordCheck(laModalNavRes.ok, `Map4:LayeredArch fullscreen modal & keyboard roaming failed: ${JSON.stringify(laModalNavRes)}`);
+
+        const laSearchRes = await cdp.eval(`(() => {
+          const nodes = DATA.layeredArch?.nodes || [];
+          const target = nodes.find(n => n.id !== ui.selectedLayeredNodeId) || nodes[0];
+          const dos = DATA.overviewDossiers?.layeredarch?.[target.id];
+          const kw = (dos?.examPoints?.[0] || target.label || '').trim();
+          document.getElementById('btnSearch')?.click();
+          const inp = document.getElementById('searchInput');
+          inp.value = kw;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          const item = document.querySelector('#searchResults .search-item[data-kind="layered"][data-id="' + target.id + '"]');
+          if (!item) return { ok: false, reason: 'missing layered search hit for kw=' + kw };
+          item.click();
+          return {
+            ok: ui.view === 'overview' && ui.blueprintMode === 'layeredarch' && ui.selectedLayeredNodeId === target.id && !ui.dossierCollapsed,
+            view: ui.view, mode: ui.blueprintMode, selected: ui.selectedLayeredNodeId
+          };
+        })()`);
+        recordCheck(laSearchRes.ok, `Ctrl+K search for Map4 LayeredArch node failed: ${JSON.stringify(laSearchRes)}`);
+
+        // Map 4 bidirectional return tracks + Live End-to-End Scenario Walkthrough Stage (3-column diff + right dir sync)
+        const laReturnRes = await cdp.eval(`(() => {
+          const hasRet = (DATA.layeredArch?.edges || []).some(e => Boolean(e.returnLabel));
+          const retPaths = document.querySelectorAll('#layeredArchSvg .edge-return-path').length;
+          return { ok: !hasRet || retPaths > 0, hasRet, retPaths };
+        })()`);
+        recordCheck(laReturnRes.ok, `Map4 bidirectional return track check failed: ${JSON.stringify(laReturnRes)}`);
+
+        const scRes = await cdp.eval(`(() => {
+          const btn = document.getElementById('btnToggleScenario');
+          if (!btn) return { ok: false, reason: 'missing btnToggleScenario' };
+          btn.click();
+          const opened = Boolean(ui.scenarioOpen && document.getElementById('scenarioStage'));
+          const cols = document.querySelectorAll('#scenarioStage .sc-col').length;
+          const sc = getActiveScenario();
+          const step0Hit = document.querySelector('#ovDirTable tr.dir-primary-hit')?.dataset?.ldirLn || '';
+          let movedOk = true;
+          if (sc && sc.steps.length > 1) {
+            document.getElementById('btnScNext')?.click();
+            movedOk = ui.scenarioStepIdx === 1 && Boolean(document.querySelector('#ovDirTable tr.dir-primary-hit'));
+          }
+          return { ok: opened && cols === 3 && movedOk, opened, cols, movedOk, step0Hit };
+        })()`);
+        recordCheck(scRes.ok, `Live 4-map Scenario Walkthrough Stage check failed: ${JSON.stringify(scRes)}`);
+        await sleep(160);
+        await saveShot('shot_12_dark_scenario_stage.png');
+        await cdp.eval(`document.getElementById('btnScClose')?.click()`);
+        await sleep(80);
+      }
+    }
+
     // 2. Verify ALL Stations (WhyBlock + I/O Contract + 100% per-line Chinese notes + Micro-Flow SVG)
     let stationPass = 0;
     for (let idx = 0; idx < stationIds.length; idx++) {
@@ -1165,6 +1450,68 @@ async function cmdVerifyHtml(opts) {
         await cdp.eval(`document.getElementById('stIoPanel').scrollIntoView({ behavior: 'instant', block: 'start' })`);
         await sleep(100);
         await saveShot('shot_07_dark_station_io.png');
+
+        // Verify View 2 left dual-tab: switch to Panoramic Directory -> verify highlight -> screenshot -> click back to source & jump station
+        const stDirRes = await cdp.eval(`(() => {
+          const hasTree = Boolean(getTreeIndex());
+          if (!hasTree) return { ok: true, skipped: true };
+          const tabTree = document.querySelector('#stPaneSwitch [data-st-ltab="tree"]');
+          if (!tabTree) return { ok: false, reason: 'missing stPaneSwitch tree tab' };
+          tabTree.click();
+          const inTree = ui.stLeftTab === 'tree' && Boolean(document.getElementById('stDirTable'));
+          const hasPrimary = Boolean(document.querySelector('#stDirTable tr.dir-primary-hit'));
+          return { ok: inTree && hasPrimary, inTree, hasPrimary };
+        })()`);
+        recordCheck(stDirRes.ok, `View2 left dual-tab panoramic directory check failed: ${JSON.stringify(stDirRes)}`);
+        await sleep(120);
+        await saveShot('shot_11_dark_station_dirtree.png');
+
+        // Verify View 2 sticky panoramic directory tab: clicking right-side micro-flow step or metro stop keeps tree tab open!
+        const stDirStickyRes = await cdp.eval(`(() => {
+          if (!getTreeIndex()) return { ok: true, skipped: true };
+          const microNodes = [...document.querySelectorAll('#stationMicroSvg .arch-node')];
+          let stepStickyOk = true;
+          if (microNodes.length > 1) {
+            const nextStepNode = microNodes.find(g => g.dataset.stepId !== ui.activeStepId) || microNodes[1];
+            const wantStep = nextStepNode.dataset.stepId;
+            nextStepNode.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            stepStickyOk = ui.stLeftTab === 'tree' && ui.activeStepId === wantStep && Boolean(document.getElementById('stDirTable'));
+          }
+          let metroStickyOk = true;
+          const otherStop = [...document.querySelectorAll('#viewStation .metro-stop')].find(b => b.dataset.metroSt !== progress.currentStationId);
+          if (otherStop) {
+            const wantSt = otherStop.dataset.metroSt;
+            otherStop.click();
+            metroStickyOk = ui.stLeftTab === 'tree' && progress.currentStationId === wantSt && Boolean(document.getElementById('stDirTable'));
+            // Restore back to station 0 in tree mode for the next jump test
+            openStation(${JSON.stringify(stationIds[0])}, { leftTab: 'tree' });
+          }
+          return { ok: stepStickyOk && metroStickyOk, stepStickyOk, metroStickyOk };
+        })()`);
+        recordCheck(stDirStickyRes.ok, `View2 sticky panoramic directory tab on right-side nav failed: ${JSON.stringify(stDirStickyRes)}`);
+
+        const stDirJumpRes = await cdp.eval(`(() => {
+          if (!getTreeIndex()) return { ok: true, skipped: true };
+          const curSt = progress.currentStationId;
+          const primaryRow = document.querySelector('#stDirTable tr.dir-primary-hit');
+          primaryRow?.click();
+          const backToCode = ui.stLeftTab === 'code' && progress.currentStationId === curSt && Boolean(document.getElementById('stCodeScroll'));
+          let crossJumpOk = true;
+          if ((DATA.stations || []).length > 1) {
+            document.querySelector('#stPaneSwitch [data-st-ltab="tree"]')?.click();
+            const otherBtn = [...document.querySelectorAll('#stDirTable [data-ldir-go-st]')]
+              .find(b => b.dataset.ldirGoSt && b.dataset.ldirGoSt !== curSt);
+            if (otherBtn) {
+              const targetSt = otherBtn.dataset.ldirGoSt;
+              otherBtn.click();
+              crossJumpOk = ui.view === 'station' && ui.stLeftTab === 'code' && progress.currentStationId === targetSt;
+            } else {
+              document.querySelector('#stPaneSwitch [data-st-ltab="code"]')?.click();
+            }
+          }
+          return { ok: backToCode && crossJumpOk, backToCode, crossJumpOk };
+        })()`);
+        recordCheck(stDirJumpRes.ok, `View2 directory tab return-to-code & cross-station jump failed: ${JSON.stringify(stDirJumpRes)}`);
       }
     }
 
@@ -1207,7 +1554,12 @@ async function cmdVerifyHtml(opts) {
 
     const report = {
       htmlPath,
-      mapCounts: { dataflow: dfRes.nodeCount, techarch: taRes.nodeCount, businessflow: bfRes.nodeCount },
+      mapCounts: {
+        dataflow: dfRes.nodeCount,
+        techarch: taRes.nodeCount,
+        businessflow: bfRes.nodeCount,
+        layeredarch: laRes ? laRes.nodeCount : 0,
+      },
       dossierChecks: hasDossiers ? `${dossierChecks.passed}/${dossierChecks.total}` : 'legacy',
       businessJumps: `${bizPass}/${bizIds.length}`,
       stationsAudited: `${stationPass}/${stationIds.length}`,
