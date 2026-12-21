@@ -7,15 +7,18 @@ description: >-
   overview blueprints (Full-Chain Dataflow, Tech Architecture Boundaries, End-to-End
   Business Swimlanes, and L1-LN Layered Architecture with Cross-Layer Protocol Routing)
   featuring unified execution order (sync/async/parallel/conditional), bidirectional
-  round-trip return tracks (returnLabel), top-right ordered replay & cross-4-map live
-  3-column scenario data-evolution walkthroughs (scenarios[]), a right-side linked
-  panoramic source directory dock, and full-node 6-dimension dossiers (inline 2-column
-  deck + fullscreen modal, anti-misclick navigation, neighbor capsule jumps, keyboard
-  roaming, collapsible interview Q&As); progressive station-by-station studio with sticky
-  left Source/Panoramic-Directory dual-tab, "Why This Code Exists" pedagogy, concrete
-  Input/Transform/Output contracts, 100% per-line Chinese source annotations, Chinese
-  directory tree with module drill-down diagrams, interview exam, global search, dark/light
-  themes, and 23-check / 12-shot Headless CDP 0-overflow verification. Use when the user
+  round-trip return tracks (returnLabel), top-right ordered replay & cross-view live
+  3-column scenario data-evolution walkthroughs (scenarios[] enforcing 100% verbatim
+  Step[k].inPayload === Step[k-1].outPayload handoff continuity with line-level colorized
+  diffs and seamless auto-drill into View 3 module sub-flowcharts + line-by-line annotated
+  source code), a right-side linked panoramic source directory dock, and full-node
+  6-dimension dossiers (inline 2-column deck + fullscreen modal, anti-misclick navigation,
+  neighbor capsule jumps, keyboard roaming, collapsible interview Q&As); progressive
+  station-by-station studio with sticky left Source/Panoramic-Directory dual-tab, "Why
+  This Code Exists" pedagogy, concrete Input/Transform/Output contracts, 100% per-line
+  Chinese source annotations, Chinese directory tree with module drill-down diagrams,
+  interview exam, global search, dark/light themes, and 25-check / 13-shot Headless CDP
+  0-overflow verification. Use when the user
   asks to create an interactive HTML learning guide, zero-to-mastery tutorial, or
   code-linked architecture workbench for any GitHub repo or codebase.
 ---
@@ -33,14 +36,15 @@ description: >-
 - 完整数据结构、四图视角分工与 SVG 防溢出字数规范：[references/schema_spec.md](./references/schema_spec.md)
 - v7 零遗漏 11 大支柱验收清单：[references/v7_parity_checklist.md](./references/v7_parity_checklist.md)
 - 并行 `dossier_author` 4 路子代理视角编写规范（中大型仓库推荐）：[references/dossier_author_prompt.md](./references/dossier_author_prompt.md)
+- 零跳过 `scenario_author` 跨视图场景编写规范（`scenarios.mjs` 链式模板 + 4 项硬门禁）：[references/scenario_author_prompt.md](./references/scenario_author_prompt.md)
 - 并行 `code_annotator` 子代理逐行中文注释规范：[references/annotator_prompt.md](./references/annotator_prompt.md)
 - 最小可运行示例：`examples/minimal_curriculum.example.json`
 
 ## Utility CLI (`scripts/repo_mastery_cli.mjs`)
-所有构建、拆包、校验与 CDP 自动化测试均由统一 CLI 执行（默认文件输出，stdout 仅输出精简状态，避免撑爆上下文）：
+所有构建、拆包、校验与 CDP 自动化测试均由统一 7 命令 CLI 执行（默认文件输出，stdout 仅输出精简状态，避免撑爆上下文）：
 
 ```bash
-# Relative to this skill directory (e.g. ~/.gemini/config/skills/repo-mastery-html/scripts/repo_mastery_cli.mjs)
+# Relative to this skill directory (e.g. <SKILL_DIR>/scripts/repo_mastery_cli.mjs)
 CLI="<SKILL_DIR>/scripts/repo_mastery_cli.mjs"
 
 # 1. 扫描本地仓库或浅克隆 GitHub URL -> 输出结构化 scan.json
@@ -51,16 +55,19 @@ node "$CLI" scan --github "https://github.com/owner/repo" --clone-dir "<cloneDir
 # 2. 校验 View 1 四图全节点 6 维深度档案（支持内联或外部 --dossiers-dir 4 路合并，强制 role 全局唯一；旧版三图可传 --allow-legacy-3maps）
 node "$CLI" verify-dossiers --curriculum "<outDir>/curriculum.json" --dossiers-dir "<outDir>/dossiers" --output "<outDir>/dossiers_report.json"
 
-# 3. 按 curriculum.json 真实切片去重，拆分为 N 个均衡批次供并行逐行注释
+# 3. 校验零跳过全链路场景（支持内联或 --scenarios-file <file.json|mjs>；强校验 100% 字面承接 + 规模自适应 drillTarget 下限 + returnLabel 下限 + dir_tree 目录命中）
+node "$CLI" verify-scenarios --curriculum "<outDir>/curriculum.json" --scenarios-file "<outDir>/scenarios.mjs" --output "<outDir>/scenarios_report.json"
+
+# 4. 按 curriculum.json 真实切片去重，拆分为 N 个均衡批次供并行逐行注释
 node "$CLI" prepare-notes --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --out-dir "<outDir>/work" --batches 8
 
-# 4. 合并并严格校验 100% 非空源码行中文备注覆盖（MISSING=0 方可通过）
+# 5. 合并并严格校验 100% 非空源码行中文备注覆盖（MISSING=0 方可通过）
 node "$CLI" verify-notes --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --annotations-dir "<outDir>/annotations" --output "<outDir>/notes_report.json"
 
-# 5. 编译生成单文件离线 HTML（内置防覆盖保护；默认强制校验四图、overviewDossiers 与 scenarios[]，并统计 Scenarios / ReturnEdges；兼容旧版可传 --allow-legacy-3maps / --allow-legacy-overview / --allow-legacy-scenarios）
-node "$CLI" build --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --dossiers-dir "<outDir>/dossiers" --annotations-dir "<outDir>/annotations" --output "<outDir>/<slug>-mastery-v1.html"
+# 6. 编译生成单文件离线 HTML（内置防覆盖保护；支持 --dossiers-dir 与 --scenarios-file，默认强制 4 项场景/往返硬门禁；兼容旧版可传 --allow-legacy-3maps / --allow-legacy-overview / --allow-legacy-scenarios）
+node "$CLI" build --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --dossiers-dir "<outDir>/dossiers" --scenarios-file "<outDir>/scenarios.mjs" --annotations-dir "<outDir>/annotations" --output "<outDir>/<slug>-mastery-v1.html"
 
-# 6. Headless Edge/Chrome CDP 全量校验 + 12 张深浅色截图采集（含双向往返连线、右上角场景全流程演示、右侧全景目录联动与 View 2 粘滞目录双页签断言）
+# 7. Headless Edge/Chrome CDP 全量校验 + 13 张深浅色截图采集（含双向往返连线、100% 字面承接校验、跨视图子模块自动钻入演示、右侧全景目录联动与 View 2 粘滞目录双页签断言）
 node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<outDir>/screenshots" --port 9345 --output "<outDir>/cdp_report.json"
 ```
 
@@ -89,7 +96,9 @@ node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<o
 2. 若目标仓库已有 `.archify/` 下生成的架构图 / 数据流图 / 业务泳道图 `candidate.json`，**直接对齐复用其节点、边界与连线**；否则通过阅读真实源码先敲定四大蓝图坐标与源码锚点（行号必须实测核实，严禁编造！）。
 3. **四图执行时序、双向往返与端到端真实场景规划（通用强制）**：
    - 遍历四张图所有连线，基于真实源码标注 `execMode`（`sync` / `async` / `parallel` / `conditional`）与出边顺序 `seq`（并发调用共享同一 `seq`）；凡属**同步请求-返回（需要拿到上游返回数据再推进下一步）**的关键调用边，必须补充简洁清晰的 `returnLabel`（≤ 16 字符），让画布自动绘制平行偏移回程线 `↩` 并执行去程→回程双波演示。
-   - 结合目标项目所属原型（参照 [schema_spec.md](./references/schema_spec.md) §9「4 类开源原型 `scenarios[]` 与 `returnLabel` 设计指南」），设计 **1–3 条真实具体的端到端业务/技术场景 `scenarios[]`**（每条 ≥ 3 步），贯穿入口到结束的真实 Payload 演化（`inPayload` → `diffs[]` → `outPayload`）并绑定每步实际执行的源码文件 `sourcePath`，确保四图蓝图动画、底部 3 栏 Diff 演化条与右侧全景目录三屏同步联动。
+   - 结合目标项目所属原型（参照 [schema_spec.md](./references/schema_spec.md) §9「4 类开源原型 `scenarios[]` 与 `returnLabel` 设计指南」），设计 **1–3 条零跳过、细粒度的端到端真实场景 `scenarios[]`**（每条 ≥ 3 步；中大型项目核心场景建议拆到 8–12 步，把模块内部的意图改写、并行召回、融合重排、Prompt 组装、流持久化等关键转换全部补齐，绝不跳步）：
+     - **100% 严格字面承接铁律**：从第 2 步起，每一步的 `inPayload` 必须与上一步 `outPayload` **逐字完全一致**（`build` 强制校验，不一致立即阻断），让初学者一眼追踪每个字段的诞生、变化与裁剪；
+     - **跨视图子模块接力钻入（`drillTarget`）**：当宏观全景图一个节点内部包含多步精细加工时，为对应子步骤配置层级编号 `stepLabel`（如 `2.1`, `3.1..3.5`）与 `drillTarget`（`{ view: "workbench", moduleId, nodeId }` 或 `{ view: "station", stationId, stepId }`），播放时顶部主画布自动钻入对应 View 3 模块子流程图 + 左栏逐行中文源码，底部 3 栏 Diff 场景坞常驻不断线，跑完子模块自动回到 View 1 全景继续往下走。
 
 ### Phase 3: 编写完整 `curriculum.json` 与 `overviewDossiers`（严格对照 v7 11 大支柱）
 严格依照 [references/schema_spec.md](./references/schema_spec.md) 与 [references/v7_parity_checklist.md](./references/v7_parity_checklist.md) 编写 `<outDir>/curriculum.json`（及可选 `<outDir>/dossiers/`），确保以下 **11 项核心内容零遗漏**：
@@ -99,7 +108,7 @@ node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<o
    - `businessFlow`（图三：阶段 + 泳道 + 分组 + `mainPath` + 业务连线 + `nodeToLearn` 含主/次站点与模块图谱跳转）
    - `layeredArch`（图四：自上而下 `L1–LN` 水平分层容器 + 宽卡 `colSpan` + 跨层右侧外通道绕行 + 按层筛选 + 语义图例 + `nodeToLearn`）
    - **四图统一执行顺序、双向往返与并发/异步语义**：所有四张图的连线均基于真实源码标注 `execMode`（`sync` / `async` / `parallel` / `conditional`）、`seq`（节点出边顺序 `1, 2, 3...`）与 **`returnLabel`**（同步请求-返回的数据说明，自动绘制平行偏移回程返回线 `↩` 并在演示中先跑去程 `A→B` 再跑回程 `B→A` 后才触发下一步）。
-   - **右上角一键「▶ 按序演示」+「🎬 场景演示」三屏联动推演（`scenarios[]` 默认必填）**：必须配置 ≥ 1 条贴合目标仓库真实领域的端到端场景 `scenarios[]`（每条 ≥ 3 步，每步含 `title`、四图 `nodes` / `activeEdge` 映射、`sourcePath` 真实源码路径、`inPayload`、`diffs[]`（`add`/`mod`/`guard`/`ret`）与 `outPayload`），跨四图通播并在蓝图正下方展开紧凑 3 栏「`📥 传入 | ⚙️ 字段演化 Diff | 📤 传出`」实时演化舞台，与左侧蓝图动画、右侧全景源码目录自动跳转三屏同框联动。
+   - **右上角一键「▶ 按序演示」+「🎬 场景演示」跨视图无缝接力（强烈推荐按 [references/scenario_author_prompt.md](./references/scenario_author_prompt.md) 独立编写 `<outDir>/scenarios.mjs` 并跑 `verify-scenarios`）**：必须配置 ≥ 1 条零跳过真实场景（中大型 ≥8 站仓库主场景须 ≥6 步且 ≥2 处子模块 `drillTarget` 钻入，四图同步往返 `returnLabel` ≥3 条；小型仓库 ≥3 步、≥1 处钻入、≥1 条 `returnLabel`；第 `k ≥ 2` 步 `inPayload` **100% 严格字面等于**第 `k-1` 步 `outPayload`；每步 `sourcePath` 必须真实命中 `dir_tree.virtualLines`），底部全局常驻 3 栏 Diff 场景坞自动对输入/输出做逐行 `+绿/~黄/-红` 标色并显示 `🔗 承接自 Step N-1 传出`，配 `🔍 自动钻入 / 🏛️ 仅留全景` 开关。
    - **左侧架构图 ↔ 右侧全景源码目录双向联动**：View 1 默认展开可拖拽/可一键收起的右侧全景源码目录栏（完全依赖通用缩进目录树解析，零硬编码目录前提），点左侧任意模块或播放场景步骤自动高亮并滚动到对应源码文件，点右侧目录反向高亮左侧架构节点，行尾按钮/双击直达精读。
 2. **View 1 四图全节点 6 维独立深度档案（`overviewDossiers`）**：
    - 必须 1-to-1 覆盖图一全站点（`dataflow`）、图二全架构组件（`techarch`）、图三全业务泳道节点（`businessflow`）与图四全分层模块（`layeredarch`）。
@@ -125,9 +134,9 @@ node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<o
 3. 所有批次完成后运行 `verify-notes` 强制校验 **`MISSING=0`**，随后清理已完成子代理（`manage_subagents(kill_all)`）。
 
 ### Phase 5: 构建离线单文件 HTML (`build`)
-运行 `build` 子命令（如使用外部 4 路档案目录请加 `--dossiers-dir <outDir>/dossiers`）：
+运行 `build` 子命令（如使用外部 4 路档案目录与外挂场景文件，请传 `--dossiers-dir <outDir>/dossiers --scenarios-file <outDir>/scenarios.mjs`）：
 - 自动校验 `curriculum.json` 必填字段完整性（缺失 `whyBlock` / `ioContract` / `quiz` 立即阻断报错）
-- 默认强制校验 `layeredArch`、`overviewDossiers`（四图全节点覆盖率、全部字段阈值与跨四图 `role` 全局唯一性）与 **`scenarios[]`**（≥ 1 条真实场景、每条 ≥ 3 步、每步含 `title` / `inPayload` / `diffs[]` / `outPayload` / `sourcePath`），并在构建摘要输出 `Scenarios` 与 `ReturnEdges` 计数（若确需重编历史 JSON，可按需传 `--allow-legacy-3maps` / `--allow-legacy-overview` / `--allow-legacy-scenarios`）
+- 默认强制校验 `layeredArch`、`overviewDossiers`（四图全节点覆盖率、全部字段阈值与跨四图 `role` 全局唯一性）与 **4 项场景/往返硬门禁**（① 相邻步 `inPayload === prev.outPayload` 100% 字面承接；② 每条场景必含真实存在的 `drillTarget` 且 ≥8 站仓库主场景 ≥6 步、≥2 处子模块钻入；③ 四图同步往返 `returnLabel` 达到规模下限；④ 每步 `sourcePath` 真实命中 `dir_tree.virtualLines`），并在构建摘要输出 `Scenarios`（含 `drill-downs` 计数）与 `ReturnEdges` 计数（若确需重编历史 JSON，可按需传 `--allow-legacy-3maps` / `--allow-legacy-overview` / `--allow-legacy-scenarios`）
 - 自动逐字从 `--repo` 读取真实源码（绝不伪造代码）
 - 自动校验 100% 非空源码行中文注释覆盖率（缺失 1 行即阻断构建）
 - 生成零依赖单文件 HTML（支持四大全景蓝图、四图执行顺序与双向往返双轨 `↩`、右上角 `▶ 按序演示` 与 `🎬 场景演示` 3 栏实时数据演化舞台、View 1 右侧全景源码目录双向联动、View 2 粘滞左栏源码/目录双页签、图下常驻 2 列可收起导读 + `⛶ 全屏深读` 弹层、防误触单击/双击、键盘 `←/→/Esc` 漫游、上下游胶囊跳转、`💬 行下备注 / 行尾 / 隐藏` 三模式、18+ 语言语法高亮与 `plain` 回退、深浅色主题、`Ctrl+K` 全域搜索含图二组件与图四分层模块考点检索、`localStorage` 进度持久化）
@@ -136,9 +145,9 @@ node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<o
 1. 运行 `verify-html` 执行全自动 Headless Edge/Chrome CDP 检查：
    - 断言 `ConsoleErrors === 0`
    - 断言全部 SVG（图一 + 图二 + 图三 + **图四** + 所有站微流转图 + 所有工作台模块图）`getBBox()` **`0` 文本溢出 / `0` 标签碰撞**
-   - 断言 View 1 & View 2 全部交互与视觉契约（23/23）：图一 `单击看详解` 与上下游连线高亮、四图二次单击防误跳、四图执行模式/顺序标号 + 双向往返返回轨 `↩` + 右上角 `▶ 按序演示` 与 `🎬 场景演示` 3 栏实时数据演化条及右侧全景目录联动、View 2 左侧 `📄 本站源码 ↔ 🗂️ 全景目录` 双页签与点击右侧微流转/地铁站时保持目录页签粘滞跳转、双形态导读与 `#dossierModal` 全屏弹层、`←/→/Esc` 键盘漫游、`Ctrl+K` 检索图二与图四直达
+   - 断言 View 1 & View 2 & View 3 全部交互与视觉契约（**25/25**）：图一 `单击看详解` 与上下游连线高亮、四图二次单击防误跳、四图执行模式/顺序标号 + 双向往返返回轨 `↩` + 右上角 `▶ 按序演示` 与全局常驻 `🎬 场景演示` 坞（校验 100% 字面 `outPayload === next.inPayload` 承接、逐行 Diff 高亮、以及遇到 `drillTarget` 自动钻入 View 3 子流程图 + 逐行中文源码并一键切回 View 1 全景）、View 2 左侧 `📄 本站源码 ↔ 🗂️ 全景目录` 双页签与点击右侧微流转/地铁站时保持目录页签粘滞跳转、双形态导读与 `#dossierModal` 全屏弹层、`←/→/Esc` 键盘漫游、`Ctrl+K` 检索图二与图四直达
    - 断言所有站点的 `STEP 1` 痛点卡、`STEP 3` 完整 I/O 数据契约、100% 逐行中文备注、图三全部业务节点跳转、`dir_tree` 以外所有工作台模块逐行备注与浅色主题均正常
-2. **强制视觉目检**：使用 `read_file` 逐张查看 `screenshots/` 下生成的 **12 张 PNG 截图**（含 **`shot_10_dark_layeredarch`**、**`shot_11_dark_station_dirtree`**、**`shot_12_dark_scenario_stage`**）。若发现任何边标签拥挤、卡片重叠、对比度异常或文本截断，必须修正后重跑 `build` + `verify-html` 直至视觉无瑕！
+2. **强制视觉目检**：使用 `read_file` 逐张查看 `screenshots/` 下生成的 **13 张 PNG 截图**（含 **`shot_10_dark_layeredarch`**、**`shot_11_dark_station_dirtree`**、**`shot_12_dark_scenario_stage`**、**`shot_13_dark_scenario_drilldown`**）。若发现任何边标签拥挤、卡片重叠、对比度异常或文本截断，必须修正后重跑 `build` + `verify-html` 直至视觉无瑕！
 
 ---
 

@@ -253,61 +253,113 @@ export function renderMasteryHtml(PAYLOAD) {
   .flt-pill.sc-pill { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-ring); font-weight: 700; }
   .flt-pill.sc-pill:hover, .flt-pill.sc-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-  /* Live End-to-End Scenario Walkthrough Stage (3-Column Input / Diff / Output) */
+  /* Live End-to-End Scenario Walkthrough Persistent Cross-View Dock (3-Column Input / Diff / Output) */
+  .sc-dock {
+    display: none; flex-shrink: 0; z-index: 30;
+    background: var(--bg-panel); border-top: 2px solid var(--accent-ring);
+    box-shadow: 0 -8px 26px rgba(0,0,0,0.28);
+  }
+  .sc-dock.open { display: block; }
+  body.scenario-active #viewWorkbench .wb-inspector { display: none; }
+  body.scenario-active #viewStation .station-foot { display: none; }
+  body.scenario-active #viewOverview .bp-main { min-height: 350px; }
+  body.scenario-active #viewOverview .blueprint-card { margin-bottom: 10px; }
   .sc-stage {
-    border-top: 1px solid var(--accent-ring); background: var(--bg-panel);
-    display: flex; flex-direction: column;
+    background: var(--bg-panel); display: flex; flex-direction: column;
   }
   .sc-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 8px 14px; background: linear-gradient(90deg, rgba(56,189,248,0.10), rgba(52,211,153,0.08));
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap;
+    padding: 5px 12px; background: linear-gradient(90deg, rgba(56,189,248,0.11), rgba(52,211,153,0.08));
     border-bottom: 1px solid var(--border);
   }
-  .sc-head-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
-  .sc-tabs { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .sc-head-left { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; flex: 1; overflow: hidden; }
+  .sc-title-txt {
+    font-size: 12px; font-weight: 800; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 60px; flex: 1;
+  }
+  .sc-tabs { display: inline-flex; gap: 4px; flex-shrink: 0; }
   .sc-tab {
     border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-muted);
-    padding: 3px 9px; border-radius: 7px; cursor: pointer; font-size: 11.5px; font-weight: 700;
+    padding: 2px 7px; border-radius: 6px; cursor: pointer; font-size: 10.8px; font-weight: 700; white-space: nowrap;
   }
   .sc-tab:hover { color: var(--text); border-color: var(--border-strong); }
   .sc-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .sc-controls { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .sc-view-pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+    font-size: 10.2px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-ring);
+  }
+  .sc-view-pill.sub {
+    background: rgba(167,139,250,0.16); color: var(--accent-2); border-color: rgba(167,139,250,0.48);
+  }
+  .sc-controls { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .sc-controls .btn { padding: 3px 8px; font-size: 11px; }
   .sc-stepper {
-    display: flex; align-items: center; gap: 5px; overflow-x: auto;
-    padding: 6px 14px; background: var(--bg-card); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 4px; overflow-x: auto;
+    padding: 5px 14px; background: var(--bg-card); border-bottom: 1px solid var(--border);
   }
   .sc-step-btn {
-    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
     border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-muted);
-    cursor: pointer; font-size: 11px; font-weight: 700; white-space: nowrap; transition: all 0.14s;
+    cursor: pointer; font-size: 10.8px; font-weight: 700; white-space: nowrap; transition: all 0.14s;
+  }
+  .sc-step-btn.sub {
+    border-style: dashed; border-color: rgba(167,139,250,0.42); background: rgba(167,139,250,0.06);
+    padding: 2px 8px; font-size: 10.4px;
   }
   .sc-step-btn:hover { color: var(--text); border-color: var(--border-strong); }
   .sc-step-btn.passed { border-color: rgba(52,211,153,0.42); color: var(--emerald); }
-  .sc-step-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 2px 8px rgba(56,189,248,0.28); }
+  .sc-step-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); border-style: solid; box-shadow: 0 2px 8px rgba(56,189,248,0.28); }
+  .sc-step-btn.sub.active { background: linear-gradient(135deg, #6366f1, #0ea5e9); border-color: #818cf8; }
   .sc-step-arrow { color: var(--text-dim); font-size: 10px; user-select: none; }
   .sc-grid {
-    display: grid; grid-template-columns: 1fr 1.05fr 1fr; gap: 10px;
-    padding: 10px 14px 12px; background: var(--bg-card);
+    display: grid; grid-template-columns: 1fr 1.02fr 1fr; gap: 9px;
+    padding: 8px 14px 10px; background: var(--bg-card);
   }
   .sc-col {
     background: var(--bg-panel); border: 1px solid var(--border); border-radius: 9px;
-    padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; min-width: 0;
   }
   .sc-col.in { border-left: 3px solid var(--accent); }
   .sc-col.diff { border-left: 3px solid var(--accent-2); }
   .sc-col.out { border-left: 3px solid var(--emerald); }
   .sc-col-head {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    font-size: 11px; font-weight: 800; color: var(--text);
+    font-size: 11px; font-weight: 800; color: var(--text); flex-wrap: wrap;
   }
-  .sc-col-sub { font-size: 10.5px; color: var(--text-muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-col-sub { font-size: 10.2px; color: var(--text-muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 56%; }
+  .sc-chain-pill {
+    display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 999px;
+    font-size: 9.8px; font-weight: 800; background: var(--emerald-soft); color: var(--emerald);
+    border: 1px solid rgba(52,211,153,0.45); white-space: nowrap;
+  }
+  .sc-delta-pills { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+  .sc-dpill {
+    font-family: ui-monospace, Consolas, monospace; font-size: 9.8px; font-weight: 800;
+    padding: 0 5px; border-radius: 4px; white-space: nowrap;
+  }
+  .sc-dpill.add { background: var(--emerald-soft); color: var(--emerald); }
+  .sc-dpill.mod { background: var(--amber-soft); color: var(--amber); }
+  .sc-dpill.del { background: var(--rose-soft); color: var(--rose); }
   .sc-pre {
-    margin: 0; padding: 6px 8px; border-radius: 7px; background: var(--code-bg);
+    margin: 0; padding: 5px 6px; border-radius: 7px; background: var(--code-bg);
     border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 10.6px; line-height: 1.44; color: var(--text); overflow: auto; max-height: 128px;
-    white-space: pre-wrap; word-break: break-word;
+    font-size: 10.5px; line-height: 1.42; color: var(--text); overflow: auto; max-height: 122px;
+    white-space: pre; tab-size: 2;
   }
-  .sc-diff-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 128px; }
+  .sc-line { display: block; padding: 0 4px; border-radius: 3px; min-height: 15px; }
+  .sc-line-sign { display: inline-block; width: 13px; user-select: none; font-weight: 800; opacity: 0.72; }
+  .sc-line.same { opacity: 0.84; }
+  .sc-line.add { background: rgba(52,211,153,0.16); color: var(--text); }
+  .sc-line.add .sc-line-sign { color: var(--emerald); opacity: 1; }
+  .sc-line.mod { background: rgba(251,191,36,0.16); color: var(--text); }
+  .sc-line.mod .sc-line-sign { color: var(--amber); opacity: 1; }
+  .sc-line.del { background: rgba(251,113,133,0.16); color: var(--text); }
+  .sc-line.del .sc-line-sign { color: var(--rose); opacity: 1; }
+  [data-theme="light"] .sc-line.add { background: rgba(5,150,105,0.12); }
+  [data-theme="light"] .sc-line.mod { background: rgba(217,119,6,0.12); }
+  [data-theme="light"] .sc-line.del { background: rgba(225,29,72,0.11); }
+  .sc-diff-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 122px; }
   .sc-diff-item {
     display: flex; align-items: flex-start; gap: 6px; font-size: 11.2px; line-height: 1.44;
     padding: 4px 7px; border-radius: 6px; background: var(--bg-elev); border: 1px solid var(--border);
@@ -761,7 +813,7 @@ export function renderMasteryHtml(PAYLOAD) {
     font-size: 11px; color: var(--text-muted); flex-shrink: 0; font-family: ui-monospace, Consolas, monospace;
   }
   .st-path-bar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .st-code-scroll { flex: 1; overflow: auto; scroll-behavior: smooth; padding-bottom: 36px; }
+  .st-code-scroll { flex: 1; overflow: auto; padding-bottom: 36px; }
 
   .code-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.2px; line-height: 1.58; }
   .code-row.mapped { cursor: pointer; }
@@ -976,7 +1028,7 @@ export function renderMasteryHtml(PAYLOAD) {
   .wb-tree-filter { flex: 1; padding: 4px 9px; border-radius: 6px; font-size: 12px; background: var(--code-bg); color: var(--text); border: 1px solid var(--border-strong); outline: none; }
   .wb-path-bar { display: flex; justify-content: space-between; gap: 10px; padding: 4px 12px; background: var(--gutter-bg); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--text-muted); flex-shrink: 0; font-family: ui-monospace, Consolas, monospace; }
   .wb-path-bar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wb-code-scroll { flex: 1; overflow: auto; padding: 6px 0 48px; scroll-behavior: smooth; }
+  .wb-code-scroll { flex: 1; overflow: auto; padding: 6px 0 48px; }
   .region-banner-row td { padding: 6px 12px 3px 10px; background: var(--code-bg); }
   .region-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-ring); cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
   .region-pill.active, .region-pill:hover { background: var(--accent); color: #fff; }
@@ -1153,6 +1205,9 @@ export function renderMasteryHtml(PAYLOAD) {
     <!-- VIEW 4: INTERVIEW SPRINT & 10-QUESTION EXAM -->
     <section class="view" id="viewInterview"></section>
   </main>
+
+  <!-- PERSISTENT CROSS-VIEW LIVE SCENARIO WALKTHROUGH DOCK -->
+  <section class="sc-dock" id="globalScenarioDock"></section>
 </div>
 
 <!-- Search Modal -->
@@ -1223,6 +1278,7 @@ const ui = {
   scenarioPlaying: false,
   scenarioTimer: null,
   scenarioSpeedMs: 2600,
+  scenarioAutoDrill: true,
   activeStepId: null,
   activeFileId: null,
   noteMode: 'below', // below | inline | off
@@ -1465,10 +1521,14 @@ function toggleStationDone(stationId, force) {
   if (ui.view === 'station') renderStation(false);
 }
 
-function setView(v) {
+function setView(v, opts = {}) {
   wbStopPlay();
   stopSeqReplay();
-  stopScenarioPlay();
+  if (!opts.keepScenario) stopScenarioPlay();
+  if (v === 'interview' && ui.scenarioOpen) {
+    ui.scenarioOpen = false;
+    syncGlobalScenarioDock();
+  }
   if (v !== 'overview' && ui.dossierModalOpen) closeDossierModal();
   ui.view = v;
   document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.view === v));
@@ -1484,7 +1544,8 @@ function setView(v) {
     else wbRenderDiagram();
   }
   if (v === 'interview') renderInterview();
-  if (!fullBleed) $('stage').scrollTop = 0;
+  if (!fullBleed && !opts.preserveScroll) $('stage').scrollTop = 0;
+  if (ui.scenarioOpen && !opts.skipDockSync) syncGlobalScenarioDock();
 }
 
 function openStation(stationId, opts = {}) {
@@ -3548,22 +3609,154 @@ function stopScenarioPlay() {
   if (ui.scenarioTimer) { clearInterval(ui.scenarioTimer); ui.scenarioTimer = null; }
   ui.scenarioPlaying = false;
 }
+function normScenarioPayload(s) {
+  return String(s || '').replace(/\\r\\n/g, '\\n').trim();
+}
+function extractJsonPropKey(line) {
+  const m = String(line || '').match(/^\\s*"([^"]+)"\\s*:/);
+  return m ? m[1] : null;
+}
+function buildPayloadDiffHtml(inText, outText) {
+  const inLines = String(inText || '').replace(/\\r\\n/g, '\\n').split('\\n');
+  const outLines = String(outText || '').replace(/\\r\\n/g, '\\n').split('\\n');
+  const normLine = (l) => l.trim().replace(/,\\s*$/, '');
+  const a = inLines.map(normLine), b = outLines.map(normLine);
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? (dp[i + 1][j + 1] + 1) : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const inTag = new Array(m).fill('del');
+  const outTag = new Array(n).fill('add');
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { inTag[i] = 'same'; outTag[j] = 'same'; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  // Pair unmatched lines sharing the same JSON key as 'mod' (~) instead of del+add
+  const outKeyIdx = new Map();
+  for (let y = 0; y < n; y++) {
+    if (outTag[y] !== 'add') continue;
+    const k = extractJsonPropKey(outLines[y]);
+    if (k) {
+      if (!outKeyIdx.has(k)) outKeyIdx.set(k, []);
+      outKeyIdx.get(k).push(y);
+    }
+  }
+  for (let x = 0; x < m; x++) {
+    if (inTag[x] !== 'del') continue;
+    const k = extractJsonPropKey(inLines[x]);
+    if (k && outKeyIdx.has(k) && outKeyIdx.get(k).length) {
+      const y = outKeyIdx.get(k).shift();
+      inTag[x] = 'mod';
+      outTag[y] = 'mod';
+    }
+  }
+  // Keep standalone empty lines neutral
+  const stats = { add: 0, mod: 0, del: 0 };
+  const signMap = { same: ' ', add: '+', mod: '~', del: '-' };
+  const inHtml = inLines.map((ln, idx) => {
+    const t = ln.trim() ? inTag[idx] : 'same';
+    if (t === 'del') stats.del++;
+    if (t === 'mod') stats.mod++;
+    return \`<span class="sc-line \${t}"><span class="sc-line-sign">\${signMap[t]}</span>\${escapeHtml(ln)}</span>\`;
+  }).join('');
+  const outHtml = outLines.map((ln, idx) => {
+    const t = ln.trim() ? outTag[idx] : 'same';
+    if (t === 'add') stats.add++;
+    return \`<span class="sc-line \${t}"><span class="sc-line-sign">\${signMap[t]}</span>\${escapeHtml(ln)}</span>\`;
+  }).join('');
+  return { inHtml, outHtml, stats };
+}
+function resolveDrillTargetMeta(dt) {
+  if (!dt || !dt.view) return null;
+  if (dt.view === 'workbench') {
+    const mod = WB_MODULES.find(m => m.id === dt.moduleId);
+    if (!mod) return null;
+    const node = dt.nodeId ? (mod.nodes || []).find(n => n.id === dt.nodeId) : null;
+    return {
+      view: 'workbench',
+      moduleId: mod.id,
+      nodeId: node ? node.id : (mod.nodes?.[0]?.id || ''),
+      label: dt.label || \`\${mod.shortTitle || mod.id}\${node ? ' · ' + node.label : ''}\`,
+    };
+  }
+  if (dt.view === 'station') {
+    const st = DATA.stations.find(s => s.id === dt.stationId);
+    if (!st) return null;
+    const stStep = dt.stepId ? (st.steps || []).find(x => x.id === dt.stepId) : st.steps?.[0];
+    return {
+      view: 'station',
+      stationId: st.id,
+      stepId: stStep ? stStep.id : '',
+      label: dt.label || \`第 \${st.codeLabel} 站\${stStep ? ' · ' + stStep.label : ''}\`,
+    };
+  }
+  return null;
+}
 function applyScenarioStep(stepIdx, opts = {}) {
   const sc = getActiveScenario();
   if (!sc || !sc.steps?.length) return;
   const clamped = Math.max(0, Math.min(sc.steps.length - 1, stepIdx));
   ui.scenarioStepIdx = clamped;
   const step = sc.steps[clamped];
-  // Sync selected node across ALL 4 maps so user can switch tabs mid-scenario seamlessly
+  // Sync selected node across ALL 4 overview maps so switching tabs mid-scenario stays coherent
   if (step.nodes?.dataflow) { ui.selectedDfStationId = step.nodes.dataflow; ui.flowFilter = 'all'; }
   if (step.nodes?.techarch) { ui.selectedTechCompId = step.nodes.techarch; }
   if (step.nodes?.businessflow) { ui.selectedBizNodeId = step.nodes.businessflow; ui.bizFilter = 'all'; }
   if (step.nodes?.layeredarch && DATA.layeredArch?.nodes?.length) { ui.selectedLayeredNodeId = step.nodes.layeredarch; ui.layeredFilter = 'all'; }
   if (opts.openDir !== false && getTreeIndex()) ui.ovDirOpen = true;
-  const stage = $('stage');
-  const prevTop = stage ? stage.scrollTop : 0;
-  renderOverview();
-  if (stage) stage.scrollTop = prevTop;
+
+  const drill = resolveDrillTargetMeta(step.drillTarget);
+  const wantDrill = Boolean(drill && (opts.forceDrill || (ui.scenarioAutoDrill && !opts.forceOverview)));
+
+  if (wantDrill && drill.view === 'workbench') {
+    const needViewSwitch = ui.view !== 'workbench';
+    if (needViewSwitch) setView('workbench', { keepScenario: true, skipDockSync: true });
+    if (!wb.initialized) wb.initialized = true;
+    const modIdx = WB_MODULES.findIndex(m => m.id === drill.moduleId);
+    if (modIdx >= 0) {
+      if (wb.moduleIdx !== modIdx) wbLoadModule(modIdx);
+      if (drill.nodeId) wbSelectNode(drill.nodeId, { from: 'diagram' });
+    }
+    syncGlobalScenarioDock();
+    requestAnimationFrame(() => wbScrollToActiveCode());
+    return;
+  }
+
+  if (wantDrill && drill.view === 'station') {
+    const st = getStation(drill.stationId);
+    progress.currentStationId = st.id;
+    const targetStep = (st.steps || []).find(s => s.id === drill.stepId) || st.steps?.[0];
+    if (targetStep) {
+      ui.activeStepId = targetStep.id;
+      ui.activeFileId = targetStep.fileId;
+    }
+    ui.stLeftTab = 'code';
+    setView('station', { keepScenario: true, skipDockSync: true });
+    syncGlobalScenarioDock();
+    return;
+  }
+
+  // Macro Overview view (4 Blueprints + Right Panoramic Directory Dock)
+  const returningFromSub = ui.view !== 'overview';
+  if (returningFromSub) {
+    setView('overview', { keepScenario: true, skipDockSync: true, preserveScroll: true });
+  } else {
+    const stage = $('stage');
+    const prevTop = stage ? stage.scrollTop : 0;
+    renderOverview();
+    if (stage) stage.scrollTop = prevTop;
+  }
+  syncGlobalScenarioDock();
+  if (returningFromSub || opts.scrollBp) {
+    const bpCard = document.querySelector('#viewOverview .blueprint-card');
+    if (bpCard) bpCard.scrollIntoView({ behavior: 'instant', block: 'start' });
+  }
+
   // Emphasize active edge (and play forward->return wave if round-trip!)
   const activeEdgeKey = step.activeEdge?.[ui.blueprintMode];
   if (activeEdgeKey) {
@@ -3578,7 +3771,7 @@ function applyScenarioStep(stepIdx, opts = {}) {
       edgeEl.querySelectorAll('animateMotion').forEach(am => { try { am.beginElement(); } catch {} });
       if (hasRet) {
         const t = setTimeout(() => {
-          if (!ui.scenarioOpen || ui.scenarioStepIdx !== clamped) return;
+          if (!ui.scenarioOpen || ui.scenarioStepIdx !== clamped || ui.view !== 'overview') return;
           edgeEl.classList.remove('seq-playing-fwd');
           edgeEl.classList.add('seq-playing-ret');
           edgeEl.querySelectorAll('circle.return animateMotion').forEach(am => { try { am.beginElement(); } catch {} });
@@ -3593,7 +3786,7 @@ function toggleScenarioPlay() {
   if (!sc || !sc.steps?.length) return;
   if (ui.scenarioPlaying) {
     stopScenarioPlay();
-    renderOverview();
+    syncGlobalScenarioDock();
     return;
   }
   ui.scenarioOpen = true;
@@ -3602,10 +3795,10 @@ function toggleScenarioPlay() {
   applyScenarioStep(ui.scenarioStepIdx);
   ui.scenarioTimer = setInterval(() => {
     const cur = getActiveScenario();
-    if (!cur || !ui.scenarioOpen || !ui.scenarioPlaying) { stopScenarioPlay(); return; }
+    if (!cur || !ui.scenarioOpen || !ui.scenarioPlaying) { stopScenarioPlay(); syncGlobalScenarioDock(); return; }
     if (ui.scenarioStepIdx >= cur.steps.length - 1) {
       stopScenarioPlay();
-      renderOverview();
+      syncGlobalScenarioDock();
       return;
     }
     applyScenarioStep(ui.scenarioStepIdx + 1);
@@ -3622,20 +3815,82 @@ function openScenarioStage(autoPlay = false) {
     ui.scenarioStepIdx = 0;
     toggleScenarioPlay();
   } else {
-    applyScenarioStep(ui.scenarioStepIdx || 0);
+    applyScenarioStep(ui.scenarioStepIdx || 0, { scrollBp: true });
   }
-  const bpCard = document.querySelector('#viewOverview .blueprint-card');
-  if (bpCard) bpCard.scrollIntoView({ behavior: 'instant', block: 'start' });
 }
 function closeScenarioStage() {
   stopScenarioPlay();
   stopSeqReplay();
   ui.scenarioOpen = false;
   ui.dossierCollapsed = false;
-  const stage = $('stage');
-  const prevTop = stage ? stage.scrollTop : 0;
-  renderOverview();
-  if (stage) stage.scrollTop = prevTop;
+  syncGlobalScenarioDock();
+  if (ui.view !== 'overview') {
+    setView('overview');
+  } else {
+    const stage = $('stage');
+    const prevTop = stage ? stage.scrollTop : 0;
+    renderOverview();
+    if (stage) stage.scrollTop = prevTop;
+  }
+}
+function syncGlobalScenarioDock() {
+  const dock = $('globalScenarioDock');
+  if (!dock) return;
+  document.body.classList.toggle('scenario-active', Boolean(ui.scenarioOpen));
+  dock.classList.toggle('open', Boolean(ui.scenarioOpen));
+  if (!ui.scenarioOpen) {
+    dock.innerHTML = '';
+    return;
+  }
+  dock.innerHTML = renderScenarioStageHtml();
+  bindScenarioDockEvents();
+  const activeBtn = dock.querySelector('.sc-step-btn.active');
+  if (activeBtn && activeBtn.scrollIntoView) {
+    try { activeBtn.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'center' }); } catch {}
+  }
+}
+function bindScenarioDockEvents() {
+  const stageEl = $('scenarioStage');
+  if (!stageEl) return;
+  stageEl.querySelectorAll('[data-sc-select]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopScenarioPlay();
+      ui.scenarioId = btn.dataset.scSelect;
+      applyScenarioStep(0, { scrollBp: true });
+    });
+  });
+  stageEl.querySelectorAll('[data-sc-step]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopScenarioPlay();
+      applyScenarioStep(Number(btn.dataset.scStep));
+    });
+  });
+  $('btnScPrev')?.addEventListener('click', () => { stopScenarioPlay(); applyScenarioStep(ui.scenarioStepIdx - 1); });
+  $('btnScNext')?.addEventListener('click', () => { stopScenarioPlay(); applyScenarioStep(ui.scenarioStepIdx + 1); });
+  $('btnScPlay')?.addEventListener('click', () => toggleScenarioPlay());
+  $('btnScDrillToggle')?.addEventListener('click', () => {
+    stopScenarioPlay();
+    ui.scenarioAutoDrill = !ui.scenarioAutoDrill;
+    applyScenarioStep(ui.scenarioStepIdx, { forceOverview: !ui.scenarioAutoDrill });
+  });
+  $('btnScDrillNow')?.addEventListener('click', () => {
+    stopScenarioPlay();
+    applyScenarioStep(ui.scenarioStepIdx, { forceDrill: true });
+  });
+  $('btnScBackOverview')?.addEventListener('click', () => {
+    stopScenarioPlay();
+    applyScenarioStep(ui.scenarioStepIdx, { forceOverview: true, scrollBp: true });
+  });
+  $('btnScSpeed')?.addEventListener('click', () => {
+    ui.scenarioSpeedMs = ui.scenarioSpeedMs <= 1800 ? 2600 : (ui.scenarioSpeedMs >= 3600 ? 1600 : 4000);
+    if (ui.scenarioPlaying) { stopScenarioPlay(); toggleScenarioPlay(); }
+    else syncGlobalScenarioDock();
+  });
+  $('btnScClose')?.addEventListener('click', () => closeScenarioStage());
+}
+function formatScenarioStepCode(step, idx) {
+  if (step.stepLabel) return String(step.stepLabel);
+  return execCircled(step.stepNo || (idx + 1));
 }
 function renderScenarioStageHtml() {
   if (!ui.scenarioOpen) return '';
@@ -3644,16 +3899,28 @@ function renderScenarioStageHtml() {
   if (!sc || !sc.steps?.length) return '';
   const idx = Math.max(0, Math.min(sc.steps.length - 1, ui.scenarioStepIdx));
   const step = sc.steps[idx];
+  const prevStep = idx > 0 ? sc.steps[idx - 1] : null;
+  const isExactChain = Boolean(prevStep && normScenarioPayload(prevStep.outPayload) === normScenarioPayload(step.inPayload));
+  const prevCode = prevStep ? formatScenarioStepCode(prevStep, idx - 1) : '';
+  const drill = resolveDrillTargetMeta(step.drillTarget);
+  const inSubView = ui.view !== 'overview';
   const OP_LBL = { add: '+ 新增', mod: '~ 变换', guard: '🔒 校验', ret: '↩ 返回' };
   const tabsHtml = list.length > 1
     ? \`<div class="sc-tabs">\${list.map(s => \`<button class="sc-tab \${s.id === sc.id ? 'active' : ''}" data-sc-select="\${escapeHtml(s.id)}">\${escapeHtml(s.badge || s.title)}</button>\`).join('')}</div>\`
     : \`<span class="dos-mode-badge">\${escapeHtml(sc.badge || '端到端场景')}</span>\`;
-  const stepperHtml = sc.steps.map((s, i) => \`\${i > 0 ? '<span class="sc-step-arrow">→</span>' : ''}
-    <button class="sc-step-btn \${i === idx ? 'active' : (i < idx ? 'passed' : '')}" data-sc-step="\${i}">
-      <span>\${i < idx ? '✓' : execCircled(s.stepNo || (i + 1))}</span>
+  const stepperHtml = sc.steps.map((s, i) => {
+    const isSub = Boolean(resolveDrillTargetMeta(s.drillTarget));
+    const code = formatScenarioStepCode(s, i);
+    const kindIcon = s.kind === 'roundtrip' ? '<span style="opacity:0.85">⇄</span>'
+      : (s.kind === 'async' ? '<span>⚡</span>' : (s.kind === 'parallel' ? '<span>∥</span>' : ''));
+    return \`\${i > 0 ? '<span class="sc-step-arrow">→</span>' : ''}
+    <button class="sc-step-btn \${isSub ? 'sub' : ''} \${i === idx ? 'active' : (i < idx ? 'passed' : '')}" data-sc-step="\${i}" title="\${isSub ? '子模块钻入步骤：' + escapeHtml(s.drillTarget?.label || s.title) : escapeHtml(s.title)}">
+      <span>\${i < idx ? '✓' : escapeHtml(code)}</span>
+      \${isSub ? '<span>🔍</span>' : ''}
       <span>\${escapeHtml(s.title)}</span>
-      \${s.kind === 'roundtrip' ? '<span style="opacity:0.85">⇄</span>' : (s.kind === 'async' ? '<span>⚡</span>' : (s.kind === 'parallel' ? '<span>∥</span>' : ''))}
-    </button>\`).join('');
+      \${kindIcon}
+    </button>\`;
+  }).join('');
   const diffsHtml = (step.diffs || []).map(df => {
     const op = ['add', 'mod', 'guard', 'ret'].includes(df.op) ? df.op : 'mod';
     return \`<div class="sc-diff-item">
@@ -3661,27 +3928,45 @@ function renderScenarioStageHtml() {
       <div><code>\${escapeHtml(df.field || '')}</code> \${formatInline(df.note || '')}</div>
     </div>\`;
   }).join('');
+  const payloadDiff = buildPayloadDiffHtml(step.inPayload || '', step.outPayload || '');
+  const deltaPills = [
+    payloadDiff.stats.add ? \`<span class="sc-dpill add">+\${payloadDiff.stats.add}</span>\` : '',
+    payloadDiff.stats.mod ? \`<span class="sc-dpill mod">~\${payloadDiff.stats.mod}</span>\` : '',
+    payloadDiff.stats.del ? \`<span class="sc-dpill del">-\${payloadDiff.stats.del}</span>\` : '',
+  ].filter(Boolean).join('');
+  const viewCtxHtml = inSubView
+    ? \`<span class="sc-view-pill sub" id="scViewContextPill">🔍 子模块接力 · \${escapeHtml(drill ? drill.label : (ui.view === 'workbench' ? wbCurMod().shortTitle : '源码站点'))}</span>\`
+    : \`<span class="sc-view-pill" id="scViewContextPill">🏛️ 全景视图</span>\`;
+  const drillActionBtn = inSubView
+    ? \`<button class="btn primary" id="btnScBackOverview" title="临时切回 View 1 全景四图查看宏观位置">← 回全景蓝图</button>\`
+    : (drill ? \`<button class="btn primary" id="btnScDrillNow" title="立即钻入子模块查看内部流程图与逐行源码">↗ 钻入子模块</button>\` : '');
   const speedLbl = ui.scenarioSpeedMs <= 1800 ? '⚡ 1.6s' : (ui.scenarioSpeedMs >= 3600 ? '🐢 4.0s' : '⏱ 2.6s');
-  return \`<div class="sc-stage" id="scenarioStage">
+  return \`<div class="sc-stage" id="scenarioStage" data-sc-view="\${escapeHtml(ui.view)}" data-exact-chain="\${isExactChain ? '1' : '0'}">
     <div class="sc-head">
       <div class="sc-head-left">
         \${tabsHtml}
-        <strong style="font-size:12.8px;color:var(--text)">\${escapeHtml(sc.title)}</strong>
-        <span class="dos-idx-pill">Step \${idx + 1} / \${sc.steps.length}</span>
+        <strong class="sc-title-txt" title="\${escapeHtml(sc.title)}">\${escapeHtml(sc.title)}</strong>
+        <span class="dos-idx-pill">Step \${idx + 1}/\${sc.steps.length}</span>
+        \${viewCtxHtml}
       </div>
       <div class="sc-controls">
+        <button class="btn \${ui.scenarioAutoDrill ? 'active-toggle' : ''}" id="btnScDrillToggle" title="开启后遇到子模块步骤将自动钻入模块子流程图与逐行中文源码">\${ui.scenarioAutoDrill ? '🔍 自动钻入' : '🏛️ 仅留全景'}</button>
+        \${drillActionBtn}
         <button class="btn" id="btnScPrev" \${idx === 0 ? 'disabled style="opacity:0.45"' : ''}>◀ 上一步</button>
-        <button class="btn \${ui.scenarioPlaying ? 'active-toggle' : 'success'}" id="btnScPlay">\${ui.scenarioPlaying ? '⏸ 暂停' : (idx >= sc.steps.length - 1 ? '↻ 重播全流程' : '▶ 自动播放')}</button>
+        <button class="btn \${ui.scenarioPlaying ? 'active-toggle' : 'success'}" id="btnScPlay">\${ui.scenarioPlaying ? '⏸ 暂停' : (idx >= sc.steps.length - 1 ? '↻ 重播' : '▶ 自动播放')}</button>
         <button class="btn primary" id="btnScNext" \${idx >= sc.steps.length - 1 ? 'disabled style="opacity:0.45"' : ''}>下一步 ▶</button>
         <button class="btn" id="btnScSpeed" title="切换自动播放间隔">\${speedLbl}</button>
-        <button class="btn" id="btnScClose">✕ 退出场景</button>
+        <button class="btn" id="btnScClose">✕ 退出</button>
       </div>
     </div>
     <div class="sc-stepper" id="scStepper">\${stepperHtml}</div>
     <div class="sc-grid">
       <div class="sc-col in">
-        <div class="sc-col-head"><span>📥 本步传入 (Input)</span><span class="sc-col-sub">\${escapeHtml(step.inTitle || '')}</span></div>
-        <pre class="sc-pre">\${escapeHtml(step.inPayload || '')}</pre>
+        <div class="sc-col-head">
+          <span>📥 本步传入</span>
+          \${isExactChain ? \`<span class="sc-chain-pill" id="scExactChainBadge">🔗 承接自 Step \${escapeHtml(prevCode)} 传出</span>\` : \`<span class="sc-col-sub">\${escapeHtml(step.inTitle || '')}</span>\`}
+        </div>
+        <pre class="sc-pre" id="scInPre">\${payloadDiff.inHtml}</pre>
       </div>
       <div class="sc-col diff">
         <div class="sc-col-head">
@@ -3692,8 +3977,11 @@ function renderScenarioStageHtml() {
         \${step.returnNote ? \`<div class="sc-ret-banner"><strong>↩ 往返数据返回：</strong>\${formatInline(step.returnNote)}</div>\` : ''}
       </div>
       <div class="sc-col out">
-        <div class="sc-col-head"><span>📤 本步传出 (Output)</span><span class="sc-col-sub">\${escapeHtml(step.outTitle || '')}</span></div>
-        <pre class="sc-pre">\${escapeHtml(step.outPayload || '')}</pre>
+        <div class="sc-col-head">
+          <span>📤 本步传出</span>
+          \${deltaPills ? \`<span class="sc-delta-pills">\${deltaPills}</span>\` : \`<span class="sc-col-sub">\${escapeHtml(step.outTitle || '')}</span>\`}
+        </div>
+        <pre class="sc-pre" id="scOutPre">\${payloadDiff.outHtml}</pre>
       </div>
     </div>
   </div>\`;
@@ -3971,7 +4259,6 @@ function renderOverview() {
         </div>
         \${ovDirDockHtml}
       </div>
-      \${renderScenarioStageHtml()}
       \${bpBottomHtml}
     </div>
 
@@ -3999,7 +4286,7 @@ function renderOverview() {
       stopSeqReplay();
       ui.blueprintMode = b.dataset.bp;
       if (ui.scenarioOpen) {
-        applyScenarioStep(ui.scenarioStepIdx, { openDir: false });
+        applyScenarioStep(ui.scenarioStepIdx, { openDir: false, forceOverview: true });
         return;
       }
       const stage = $('stage'); const prevTop = stage ? stage.scrollTop : 0;
@@ -4012,30 +4299,6 @@ function renderOverview() {
     if (ui.scenarioOpen) closeScenarioStage();
     else openScenarioStage(false);
   });
-  if ($('scenarioStage')) {
-    $('scenarioStage').querySelectorAll('[data-sc-select]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        stopScenarioPlay();
-        ui.scenarioId = btn.dataset.scSelect;
-        applyScenarioStep(0);
-      });
-    });
-    $('scenarioStage').querySelectorAll('[data-sc-step]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        stopScenarioPlay();
-        applyScenarioStep(Number(btn.dataset.scStep));
-      });
-    });
-    $('btnScPrev')?.addEventListener('click', () => { stopScenarioPlay(); applyScenarioStep(ui.scenarioStepIdx - 1); });
-    $('btnScNext')?.addEventListener('click', () => { stopScenarioPlay(); applyScenarioStep(ui.scenarioStepIdx + 1); });
-    $('btnScPlay')?.addEventListener('click', () => toggleScenarioPlay());
-    $('btnScSpeed')?.addEventListener('click', () => {
-      ui.scenarioSpeedMs = ui.scenarioSpeedMs <= 1800 ? 2600 : (ui.scenarioSpeedMs >= 3600 ? 1600 : 4000);
-      if (ui.scenarioPlaying) { stopScenarioPlay(); toggleScenarioPlay(); }
-      else renderOverview();
-    });
-    $('btnScClose')?.addEventListener('click', () => closeScenarioStage());
-  }
   $('btnToggleOvDir')?.addEventListener('click', () => {
     ui.ovDirOpen = !ui.ovDirOpen;
     const stage = $('stage'); const prevTop = stage ? stage.scrollTop : 0;
@@ -4911,11 +5174,18 @@ function wbRenderCodePane(shouldScroll = false) {
 }
 function wbScrollToActiveCode() {
   const activeNode = wbGetNode(wb.activeNodeId); if (!activeNode) return;
-  const row = $('wbCodeTable').querySelector(\`tr[data-ln="\${activeNode.startLine}"]\`);
-  if (row) {
+  const scroller = $('wbCodeScroll');
+  const row = $('wbCodeTable')?.querySelector(\`tr[data-ln="\${activeNode.startLine}"]\`);
+  if (row && scroller) {
     const banner = row.previousElementSibling;
     const target = (banner && banner.classList.contains('region-banner-row')) ? banner : row;
-    $('wbCodeScroll').scrollTop = Math.max(0, target.offsetTop - 44);
+    const scRect = scroller.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    if (scRect.height > 0) {
+      scroller.scrollTop = Math.max(0, scroller.scrollTop + (tRect.top - scRect.top) - 10);
+    } else {
+      scroller.scrollTop = Math.max(0, target.offsetTop - 16);
+    }
   }
 }
 function wbRenderDiagram() {
@@ -5241,17 +5511,20 @@ window.addEventListener('keydown', (e) => {
   if (ui.scenarioOpen && e.key === 'Escape') { closeScenarioStage(); return; }
   const tag = (document.activeElement && document.activeElement.tagName) || '';
   const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-  if (ui.view === 'overview' && !$('searchModal').classList.contains('open') && !inInput) {
+  if (!$('searchModal').classList.contains('open') && !inInput) {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
       if (ui.scenarioOpen) {
+        e.preventDefault();
         stopScenarioPlay();
         applyScenarioStep(ui.scenarioStepIdx + (e.key === 'ArrowLeft' ? -1 : 1));
         return;
       }
-      const ctx = getActiveOverviewContext();
-      if (ctx && ctx.total > 0) {
-        selectOverviewModule(ctx.mode, e.key === 'ArrowLeft' ? ctx.prevId : ctx.nextId, { expand: !ui.dossierCollapsed });
+      if (ui.view === 'overview') {
+        e.preventDefault();
+        const ctx = getActiveOverviewContext();
+        if (ctx && ctx.total > 0) {
+          selectOverviewModule(ctx.mode, e.key === 'ArrowLeft' ? ctx.prevId : ctx.nextId, { expand: !ui.dossierCollapsed });
+        }
       }
     }
   }

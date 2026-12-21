@@ -374,27 +374,33 @@ Every station MUST include ALL of the following fields (strictly validated by `b
   - `files[]`: real verbatim source slices (`path`, `sliceStart`, `sliceEnd`, `syntax`) — automatically hydrated AND annotated line-by-line in Chinese!
   - `nodes[]` & `edges[]`: clean orthogonal flow diagram (`node.w = 228, node.h = 86`), each node having `deepDive`, `pitfall`, `interviewQ`, `interviewA`.
 
-## 9. `scenarios[]` (Required by Default · End-to-End Live Scenario Walkthrough Across All 4 Maps)
-Author 1–3 realistic domain scenarios grounded in the target repository's real use cases, tracing how a concrete request/input payload evolves step-by-step from entry to completion across **all 4 overview maps**, while automatically syncing the right-side Panoramic Directory Dock (`#ovDirDock`) to each step's executing source file (`sourcePath`).
-- **Build Gate (`repo_mastery_cli.mjs build`)**: Validated **by default** (`scenarios.length >= 1`, each scenario `steps.length >= 3`, every step requires non-empty `title`, `inPayload`, `outPayload`, `sourcePath`, and `diffs[]` (`>= 1` entry with `op` in `add|mod|guard|ret`, `field`, `note`)). Legacy JSONs without `scenarios[]` may opt in via `--allow-legacy-scenarios` (the renderer auto-synthesizes a fallback walkthrough from `flows[0]` and `stations[].ioContract`).
+## 9. `scenarios[]` (Required by Default · Zero-Skip Cross-View Live Scenario Walkthrough)
+Author 1–3 realistic domain scenarios grounded in the target repository's real use cases, tracing how a concrete request/input payload evolves step-by-step from entry to completion with **ZERO skipped steps** and **100% strict verbatim handoff continuity**, while automatically syncing the right-side Panoramic Directory Dock (`#ovDirDock`) on macro steps AND seamlessly drilling into View 3 Module Sub-Flowcharts (+ 100% per-line Chinese source code) or View 2 Station Micro-Flows when walking through multi-step internals of a complex module!
+- **Build & `verify-scenarios` 4 Mandatory Hard Gates** (enforced **by default**; external authoring supported via `--scenarios-file <path.json|mjs>` — see [scenario_author_prompt.md](./scenario_author_prompt.md)):
+  1. **100% Strict Verbatim Handoff Continuity**: For every step `k >= 1`, `trim(steps[k].inPayload) === trim(steps[k - 1].outPayload)` is strictly enforced (build fails immediately on any mismatch or skipped transformation). Always use consistent pretty-printed JSON across steps (or chained `const P = o => JSON.stringify(o, null, 2)` inside `.mjs`) so the renderer's automatic line-level diff (`+` green added / `~` amber modified / `-` rose removed) and `🔗 承接自 Step N-1 传出` chain badge illuminate every single field change!
+  2. **Adaptive Zero-Skip & Sub-Module `drillTarget` Floor**: Every scenario requires `>= 1` valid `drillTarget` (`view: "workbench"` with existing `moduleId` & optional `nodeId`, OR `view: "station"` with existing `stationId` & optional `stepId`). For medium/large repos (`stations.length >= 8`), the primary scenario (`scenarios[0]`) requires **`>= 6` steps** AND **`>= 2` sub-module `drillTarget` hops**; small repos require `>= 3` steps and `>= 1` drill-down.
+  3. **Bidirectional `returnLabel` Floor Across All 4 Maps**: Across Maps 1–4, synchronous request-response edges must annotate `returnLabel` (`>= 1` for small repos, `>= 3` for repos with `>= 8` stations) so emerald dashed `↩` return tracks render cleanly.
+  4. **`sourcePath` ↔ Panoramic Directory Tree Match Gate**: Every step's `sourcePath` must match an entry inside `workbenchModules[0]` (`dir_tree.virtualLines`), guaranteeing the right-side Panoramic Directory Dock never misses a jump.
+  5. Legacy JSONs may opt out via `--allow-legacy-scenarios`.
 
 ### 4-Archetype `scenarios[]` & `returnLabel` Design Guide
-| Archetype | Recommended Concrete Scenario (`scenarios[]`) | Typical `returnLabel` Bidirectional Edges (All 4 Maps) | Typical `diffs[]` Payload Evolution |
+| Archetype | Recommended Concrete Scenario (`scenarios[]`) | Typical `returnLabel` Bidirectional Edges (All 4 Maps) | Typical `diffs[]` Payload Evolution & Sub-Module Drill-Downs |
 | :--- | :--- | :--- | :--- |
-| **Web / Backend / RAG** | Real user API/QA request or async document ingestion pipeline end-to-end | Auth middleware → `Principal + TenantScope`; Cache/Vector lookup → `TopK Candidates`; Reranker → `Scored Docs`; DB/Tx → `RowID / Ack` | `+ X-Request-ID` / `🔒 TenantScope` / `~ Query→Vector+BM25` / `↩ CitedAnswer` |
-| **Frontend Framework / UI** | Real user click/input event → state update → reconciler diff → DOM paint | Selector/Store read → `Snapshot`; Virtual DOM Diff → `PatchList`; Layout/Measure → `DOMRect` | `+ SyntheticEvent` / `~ State→FiberTree` / `🔒 BailoutCheck` / `↩ CommitPatches` |
-| **CLI / Compiler / Bundler** | Real CLI build/dev command transforming an entry file + plugin hook into bundle output | Resolver → `ResolvedId`; Plugin `load/transform` → `AST / Code+Map`; Disk Cache → `CacheHit / Miss` | `+ ParsedFlags` / `~ Source→AST→IR` / `🔒 Type/LintGuard` / `↩ Chunk+SourceMap` |
-| **SDK / Algorithm / AI Engine** | Real client call or concurrent batch inference request through scheduler & kernel | Memory/KV Allocator → `BlockTable`; Scheduler → `BatchPlan`; Kernel/FFI → `Logits / Tensor` | `+ RequestSlot` / `~ Tokens→KVBlocks` / `🔒 Shape/OOMGuard` / `↩ DecodedStream` |
+| **Web / Backend / RAG** | Real user API/QA request or async document ingestion pipeline end-to-end | Auth middleware → `Principal + TenantScope`; Cache/Vector lookup → `TopK Candidates`; Reranker → `Scored Docs`; DB/Tx → `RowID / Ack` | `+ X-Request-ID` / `🔒 TenantScope` / `~ Query→RewrittenQueries` / `↩ CitedAnswer`; drill into `auth` & `rag` sub-flowcharts |
+| **Frontend Framework / UI** | Real user click/input event → state update → reconciler diff → DOM paint | Selector/Store read → `Snapshot`; Virtual DOM Diff → `PatchList`; Layout/Measure → `DOMRect` | `+ SyntheticEvent` / `~ State→FiberTree` / `🔒 BailoutCheck` / `↩ CommitPatches`; drill into `reconciler` sub-flowchart |
+| **CLI / Compiler / Bundler** | Real CLI build/dev command transforming an entry file + plugin hook into bundle output | Resolver → `ResolvedId`; Plugin `load/transform` → `AST / Code+Map`; Disk Cache → `CacheHit / Miss` | `+ ParsedFlags` / `~ Source→AST→IR` / `🔒 Type/LintGuard` / `↩ Chunk+SourceMap`; drill into `parser`/`bundler` sub-flowchart |
+| **SDK / Algorithm / AI Engine** | Real client call or concurrent batch inference request through scheduler & kernel | Memory/KV Allocator → `BlockTable`; Scheduler → `BatchPlan`; Kernel/FFI → `Logits / Tensor` | `+ RequestSlot` / `~ Tokens→KVBlocks` / `🔒 Shape/OOMGuard` / `↩ DecodedStream`; drill into `scheduler`/`kernel` sub-flowchart |
 
 ```json
 {
   "id": "sc_main_e2e",
   "title": "🎬 真实端到端场景标题（贴合目标项目领域）",
-  "badge": "主线全流程",
+  "badge": "主线全流程 (N步·含子模块钻入)",
   "summary": "一句话说明本场景从入口到落盘/返回的端到端目标",
   "steps": [
     {
       "stepNo": 1,
+      "stepLabel": "1",
       "title": "入口解析与安全上下文装配",
       "kind": "roundtrip",
       "nodes": { "dataflow": "q1", "techarch": "gateway", "businessflow": "req_in", "layeredarch": "la_gateway" },
@@ -402,20 +408,40 @@ Author 1–3 realistic domain scenarios grounded in the target repository's real
       "sourcePath": "src/entry/router.ts",
       "sourceAnchor": "src/entry/router.ts:L18-L62",
       "inTitle": "原始进入结构标题",
-      "inPayload": "{ ... }",
+      "inPayload": "{\n  \"query\": \"...\"\n}",
       "diffs": [
-        { "op": "add", "field": "trace_id", "note": "字段新增说明" },
-        { "op": "guard", "field": "auth_scope", "note": "校验/裁剪说明" },
-        { "op": "ret", "field": "VerifiedContext", "note": "同步往返返回给上游的数据说明" }
+        { "op": "add", "field": "trace_id", "note": "字段新增说明" }
       ],
       "returnNote": "（可选）同步往返返回给上游的数据结构摘要",
       "outTitle": "传出数据标题",
-      "outPayload": "{ ... }"
+      "outPayload": "{\n  \"trace_id\": \"req_01\",\n  \"query\": \"...\"\n}"
+    },
+    {
+      "stepNo": 2,
+      "stepLabel": "2.1",
+      "title": "子模块内部关键变换步骤",
+      "kind": "roundtrip",
+      "drillTarget": { "view": "workbench", "moduleId": "m_core", "nodeId": "n_parse", "label": "核心引擎 · 解析节点" },
+      "nodes": { "dataflow": "q2", "techarch": "core", "businessflow": "proc_1", "layeredarch": "la_core" },
+      "activeEdge": { "dataflow": "df_2", "techarch": "c2", "businessflow": "e2", "layeredarch": "le_2" },
+      "sourcePath": "src/core/parser.ts",
+      "sourceAnchor": "src/core/parser.ts:L10-L45",
+      "inTitle": "严格承接 Step 1 传出",
+      "inPayload": "{\n  \"trace_id\": \"req_01\",\n  \"query\": \"...\"\n}",
+      "diffs": [
+        { "op": "guard", "field": "auth_scope", "note": "校验/裁剪说明" },
+        { "op": "ret", "field": "verified", "note": "同步往返返回给上游的数据说明" }
+      ],
+      "returnNote": "（可选）往返说明",
+      "outTitle": "加工后传出数据",
+      "outPayload": "{\n  \"trace_id\": \"req_01\",\n  \"query\": \"...\",\n  \"verified\": true\n}"
     }
   ]
 }
 ```
-> `diffs[].op`: `"add"` (`+ 新增`) | `"mod"` (`~ 变换`) | `"guard"` (`🔒 校验`) | `"ret"` (`↩ 返回`).
+> - `stepLabel` (optional string): Hierarchical step badge rendered in the stepper (e.g. `"1"`, `"2.1"`, `"2.2"`, `"3"`).
+> - `drillTarget` (optional object): `{ "view": "workbench", "moduleId": "<id>", "nodeId": "<id>", "label": "..." }` or `{ "view": "station", "stationId": "<id>", "stepId": "<id>", "label": "..." }`. When present and `🔍 自动钻入: 开` is active, stepping onto this step seamlessly switches the upper workspace into that sub-module while keeping `#globalScenarioDock` live at the bottom!
+> - `diffs[].op`: `"add"` (`+ 新增`) | `"mod"` (`~ 变换`) | `"guard"` (`🔒 校验`) | `"ret"` (`↩ 返回`).
 
 ## 10. `pitch[]`, `skipGuide[]`, `exam[]` (View 4: Interview Sprint)
 - `pitch[]`: 4 structured cards (`step`, `title`, `time`, `goal`, `script`) covering a 3-minute project overview.

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // repo-mastery-html CLI Engine (Node.js >= 20, zero npm dependencies)
-// Subcommands: scan | prepare-notes | verify-notes | verify-dossiers | build | verify-html
+// Subcommands: scan | prepare-notes | verify-notes | verify-dossiers | verify-scenarios | build | verify-html
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { renderMasteryHtml } from './render_template.mjs';
 
@@ -492,6 +493,324 @@ function cmdVerifyDossiers(opts) {
 }
 
 // =========================================================================
+// SHARED SCENARIOS LOADER, DIR-TREE MATCHER & 4-GATE VALIDATOR
+// =========================================================================
+function normRelPathCli(p) {
+  return String(p || '').trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').toLowerCase();
+}
+
+function buildDirTreeMatcher(curriculum) {
+  const mods = curriculum.workbenchModules || [];
+  const treeMod = mods.find((m) => m.kind === 'tree') || (mods[0]?.files?.[0]?.syntax === 'tree' ? mods[0] : null);
+  const treeFile = treeMod?.files?.[0];
+  const rawLines = treeFile?.virtualLines || treeFile?.lines;
+  if (!Array.isArray(rawLines) || !rawLines.length) return null;
+
+  const exactPathToLine = new Map();
+  const dirPathToLine = new Map();
+  const commentHintToLine = new Map();
+  const baseNameToLines = new Map();
+  const dirStack = [];
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const ln = i + 1;
+    const raw = String(rawLines[i] || '');
+    const hashIdx = raw.indexOf('#');
+    const codePart = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+    const commentPart = hashIdx >= 0 ? raw.slice(hashIdx + 1) : '';
+    const m = codePart.match(/^([│├└─\s]*)(.*)$/);
+    const prefix = m ? m[1] : '';
+    const body = (m ? m[2] : codePart).trim();
+    const isRoute = /^(GET|POST|PUT|PATCH|DELETE)\s+\//i.test(body);
+    const paths = [];
+    let isDir = false;
+
+    if (body && !isRoute) {
+      const depth = prefix.length;
+      if (depth === 0 && body.endsWith('/')) {
+        dirStack.length = 0;
+        isDir = true;
+      } else {
+        while (dirStack.length && dirStack[dirStack.length - 1].depth >= depth) dirStack.pop();
+        const parentDir = dirStack.length ? dirStack[dirStack.length - 1].path : '';
+        const parts = body.split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+        parts.forEach((part, pIdx) => {
+          const partIsDir = part.endsWith('/');
+          const clean = part.replace(/\/+$/, '');
+          if (!clean) return;
+          const rel = (parentDir && !clean.startsWith(parentDir + '/')) ? `${parentDir}/${clean}` : clean;
+          const norm = normRelPathCli(rel);
+          paths.push(norm);
+          if (partIsDir) {
+            isDir = true;
+            if (!dirPathToLine.has(norm)) dirPathToLine.set(norm, ln);
+            if (pIdx === 0) dirStack.push({ depth, path: norm });
+          } else {
+            if (!exactPathToLine.has(norm)) exactPathToLine.set(norm, ln);
+            const bn = norm.split('/').pop();
+            if (bn) {
+              if (!baseNameToLines.has(bn)) baseNameToLines.set(bn, []);
+              baseNameToLines.get(bn).push(ln);
+            }
+          }
+        });
+      }
+      const activeDir = isDir && paths[0] ? paths[0] : (dirStack.length ? dirStack[dirStack.length - 1].path : '');
+      if (activeDir && commentPart) {
+        const fMatches = commentPart.match(/[A-Za-z0-9_.-]+\.(?:go|ts|tsx|js|jsx|mjs|py|rs|java|kt|cpp|c|h|rb|php|cs|swift|sql|yaml|yml|json|toml|proto|vue|svelte)/gi) || [];
+        fMatches.forEach((fn) => {
+          const hint = normRelPathCli(`${activeDir}/${fn}`);
+          if (!commentHintToLine.has(hint)) commentHintToLine.set(hint, ln);
+        });
+      }
+    }
+  }
+
+  return function matchPath(filePath) {
+    const norm = normRelPathCli(filePath);
+    if (!norm) return null;
+    if (exactPathToLine.has(norm)) return { ln: exactPathToLine.get(norm), tier: 1 };
+    for (const [ep, ln] of exactPathToLine.entries()) {
+      if (norm.endsWith('/' + ep) || ep.endsWith('/' + norm)) return { ln, tier: 2 };
+    }
+    if (commentHintToLine.has(norm)) return { ln: commentHintToLine.get(norm), tier: 3 };
+    const segs = norm.split('/');
+    for (let k = segs.length - 1; k >= 1; k--) {
+      const sub = segs.slice(0, k).join('/');
+      if (dirPathToLine.has(sub)) return { ln: dirPathToLine.get(sub), tier: 4 };
+    }
+    if (dirPathToLine.has(norm)) return { ln: dirPathToLine.get(norm), tier: 4 };
+    const bn = segs[segs.length - 1];
+    const bnHits = baseNameToLines.get(bn) || [];
+    if (bnHits.length === 1) return { ln: bnHits[0], tier: 5 };
+    return null;
+  };
+}
+
+async function loadScenariosInput(curriculum, scenariosFileOpt) {
+  if (!scenariosFileOpt) {
+    return { scenarios: curriculum.scenarios, source: 'inline' };
+  }
+  const abs = path.resolve(scenariosFileOpt);
+  if (!fs.existsSync(abs)) die(`Scenarios file not found: ${abs}`);
+  const ext = path.extname(abs).toLowerCase();
+  if (ext === '.mjs' || ext === '.js') {
+    const mod = await import(pathToFileURL(abs).href);
+    const arr = Array.isArray(mod.default)
+      ? mod.default
+      : (Array.isArray(mod.SCENARIOS) ? mod.SCENARIOS : Object.values(mod).find(Array.isArray));
+    if (!Array.isArray(arr)) {
+      die(`Scenarios module "${abs}" must export an array (default export, SCENARIOS, or named array export).`);
+    }
+    return { scenarios: arr, source: abs };
+  }
+  const parsed = readJson(abs);
+  const arr = Array.isArray(parsed) ? parsed : parsed?.scenarios;
+  if (!Array.isArray(arr)) {
+    die(`Scenarios JSON "${abs}" must be a JSON array or an object with a "scenarios" array.`);
+  }
+  return { scenarios: arr, source: abs };
+}
+
+function countOverviewReturnEdges(c) {
+  return [
+    ...(c.dataFlow?.flows || []),
+    ...(c.techArch?.connections || []),
+    ...(c.businessFlow?.edges || []),
+    ...(c.layeredArch?.edges || []),
+  ].filter((e) => isNonEmptyStr(e?.returnLabel)).length;
+}
+
+function validateScenariosSuite(c, scenarios, { allowLegacyScenarios = false } = {}) {
+  const VALID_DIFF_OPS = new Set(['add', 'mod', 'guard', 'ret']);
+  const normPayload = (s) => String(s || '').replace(/\r\n/g, '\n').trim();
+  const returnEdges = countOverviewReturnEdges(c);
+  const stationCount = (c.stations || []).length;
+  const isLargeRepo = stationCount >= 8;
+  const minPrimarySteps = isLargeRepo ? 6 : 3;
+  const minPrimaryDrills = isLargeRepo ? 2 : 1;
+  const minReturnEdges = isLargeRepo ? 3 : 1;
+
+  const wbModNodes = new Map();
+  for (const wm of (c.workbenchModules || [])) {
+    if (isNonEmptyStr(wm?.id)) {
+      wbModNodes.set(wm.id, new Set((wm.nodes || []).map((n) => n.id).filter(Boolean)));
+    }
+  }
+  const stStepIds = new Map();
+  for (const st of (c.stations || [])) {
+    if (isNonEmptyStr(st?.id)) {
+      stStepIds.set(st.id, new Set((st.steps || []).map((s) => s.id).filter(Boolean)));
+    }
+  }
+  const dirMatcher = buildDirTreeMatcher(c);
+
+  const errors = [];
+  const stats = {
+    scenarioCount: 0,
+    totalSteps: 0,
+    drillSteps: 0,
+    returnEdges,
+    minReturnEdges,
+    dirTreeChecked: 0,
+    dirTreeHits: 0,
+    skipped: false,
+  };
+
+  if (scenarios === undefined) {
+    if (allowLegacyScenarios) {
+      stats.skipped = true;
+      return { errors, stats };
+    }
+    errors.push(
+      'curriculum.json missing required "scenarios" (end-to-end zero-skip walkthrough with verbatim Input=prev.Output handoff, sub-module drillTarget, and sourcePath directory sync). Author inline or pass --scenarios-file <file.json|mjs>, or --allow-legacy-scenarios for legacy JSON.'
+    );
+    return { errors, stats };
+  }
+
+  if (!Array.isArray(scenarios) || !scenarios.length) {
+    errors.push('"scenarios" must be a non-empty array (at least 1 real-world scenario).');
+    return { errors, stats };
+  }
+
+  stats.scenarioCount = scenarios.length;
+  for (let scIdx = 0; scIdx < scenarios.length; scIdx++) {
+    const sc = scenarios[scIdx];
+    const reqSteps = (scIdx === 0 && !allowLegacyScenarios) ? minPrimarySteps : 3;
+    const reqDrills = (scIdx === 0 && !allowLegacyScenarios) ? minPrimaryDrills : (allowLegacyScenarios ? 0 : 1);
+    if (!isNonEmptyStr(sc?.id) || !isNonEmptyStr(sc?.title) || !Array.isArray(sc?.steps)) {
+      errors.push(`Scenario #${scIdx + 1} missing required id, title, or steps[] array.`);
+      continue;
+    }
+    if (sc.steps.length < reqSteps) {
+      errors.push(
+        `Scenario "${sc.id}" has only ${sc.steps.length} step(s); requires >= ${reqSteps} steps${isLargeRepo && scIdx === 0 ? ` (repo has ${stationCount} stations — decompose complex modules with zero skipped steps)` : ''}.`
+      );
+    }
+
+    let scDrills = 0;
+    for (let si = 0; si < sc.steps.length; si++) {
+      const stp = sc.steps[si];
+      stats.totalSteps++;
+      const stepTag = `Scenario "${sc.id}" step #${si + 1} ("${stp?.title || ''}")`;
+      if (!isNonEmptyStr(stp?.title) || !isNonEmptyStr(stp?.inPayload) || !isNonEmptyStr(stp?.outPayload)) {
+        errors.push(`${stepTag} missing required title/inPayload/outPayload.`);
+      }
+      if (!Array.isArray(stp?.diffs) || !stp.diffs.length) {
+        errors.push(`${stepTag} must provide at least 1 structured diff entry in diffs[] ({ op, field, note }).`);
+      } else {
+        for (const df of stp.diffs) {
+          if (!VALID_DIFF_OPS.has(String(df?.op || '').toLowerCase()) || !isNonEmptyStr(df?.field) || !isNonEmptyStr(df?.note)) {
+            errors.push(`${stepTag} has invalid diff entry (op must be add|mod|guard|ret with non-empty field & note).`);
+          }
+        }
+      }
+      if (!isNonEmptyStr(stp?.sourcePath)) {
+        errors.push(`${stepTag} missing required sourcePath for right-side panoramic directory sync.`);
+      } else if (dirMatcher) {
+        stats.dirTreeChecked++;
+        const hit = dirMatcher(stp.sourcePath);
+        if (hit) {
+          stats.dirTreeHits++;
+        } else if (!allowLegacyScenarios) {
+          errors.push(
+            `${stepTag} sourcePath "${stp.sourcePath}" did not match any entry in workbenchModules[0] (dir_tree.virtualLines) — add this file/dir to dir_tree or fix sourcePath so right-side panoramic directory sync never misses.`
+          );
+        }
+      }
+
+      // Gate 1: Strict verbatim Output->Input handoff continuity
+      if (si > 0 && !allowLegacyScenarios && isNonEmptyStr(stp?.inPayload) && isNonEmptyStr(sc.steps[si - 1]?.outPayload)) {
+        const prev = sc.steps[si - 1];
+        const prevOut = normPayload(prev.outPayload);
+        const curIn = normPayload(stp.inPayload);
+        if (prevOut !== curIn) {
+          errors.push(
+            `Scenario "${sc.id}" breaks strict handoff continuity between Step #${si} ("${prev.title}") outPayload and Step #${si + 1} ("${stp.title}") inPayload! Every consecutive step's inPayload MUST verbatim-match the previous step's outPayload.\n    Prev outPayload: ${prevOut.slice(0, 120).replace(/\n/g, ' ')}\n    Curr inPayload : ${curIn.slice(0, 120).replace(/\n/g, ' ')}`
+          );
+        }
+      }
+
+      // Gate 2: Validate sub-module drillTarget
+      if (stp.drillTarget !== undefined && stp.drillTarget !== null) {
+        const dt = stp.drillTarget;
+        const v = String(dt?.view || '');
+        let validDt = false;
+        if (v === 'workbench') {
+          if (!isNonEmptyStr(dt.moduleId) || !wbModNodes.has(dt.moduleId)) {
+            errors.push(`${stepTag} drillTarget.moduleId "${dt?.moduleId || ''}" not found in workbenchModules.`);
+          } else if (dt.nodeId && !wbModNodes.get(dt.moduleId).has(dt.nodeId)) {
+            errors.push(`${stepTag} drillTarget.nodeId "${dt.nodeId}" not found in workbenchModules["${dt.moduleId}"].nodes.`);
+          } else {
+            validDt = true;
+          }
+        } else if (v === 'station') {
+          if (!isNonEmptyStr(dt.stationId) || !stStepIds.has(dt.stationId)) {
+            errors.push(`${stepTag} drillTarget.stationId "${dt?.stationId || ''}" not found in stations.`);
+          } else if (dt.stepId && !stStepIds.get(dt.stationId).has(dt.stepId)) {
+            errors.push(`${stepTag} drillTarget.stepId "${dt.stepId}" not found in station "${dt.stationId}".steps.`);
+          } else {
+            validDt = true;
+          }
+        } else {
+          errors.push(`${stepTag} has invalid drillTarget.view "${v}" (allowed: workbench | station).`);
+        }
+        if (validDt) {
+          scDrills++;
+          stats.drillSteps++;
+        }
+      }
+    }
+
+    if (!allowLegacyScenarios && scDrills < reqDrills) {
+      errors.push(
+        `Scenario "${sc.id}" has only ${scDrills} sub-module drillTarget step(s); requires >= ${reqDrills} so complex module internals seamlessly drill into View 3 sub-flowcharts or View 2 stations.`
+      );
+    }
+  }
+
+  // Gate 3: Bidirectional returnLabel floor across the 4 overview maps
+  if (!allowLegacyScenarios && returnEdges < minReturnEdges) {
+    errors.push(
+      `Overview maps declare only ${returnEdges} bidirectional returnLabel edge(s); requires >= ${minReturnEdges} across the 4 overview maps so synchronous request-return flows render explicit emerald ↩ return tracks.`
+    );
+  }
+
+  return { errors, stats };
+}
+
+// =========================================================================
+// SUBCOMMAND 5: verify-scenarios
+// =========================================================================
+async function cmdVerifyScenarios(opts) {
+  const curriculum = readJson(path.resolve(opts.curriculum || die('Missing --curriculum')));
+  const { scenarios, source } = await loadScenariosInput(curriculum, opts['scenarios-file']);
+  const allowLegacyScenarios = Boolean(opts['allow-legacy-scenarios']);
+  const res = validateScenariosSuite(curriculum, scenarios, { allowLegacyScenarios });
+
+  const report = {
+    source,
+    ...res.stats,
+    errorCount: res.errors.length,
+    errors: res.errors,
+  };
+
+  if (opts.output) {
+    const outPath = path.resolve(opts.output);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8');
+  }
+
+  console.log(
+    `Scenarios verification: scenarios=${res.stats.scenarioCount} steps=${res.stats.totalSteps} drillDowns=${res.stats.drillSteps} returnEdges=${res.stats.returnEdges} dirHits=${res.stats.dirTreeHits}/${res.stats.dirTreeChecked} ERRORS=${res.errors.length}`
+  );
+  if (res.errors.length > 0) {
+    res.errors.slice(0, 30).forEach((e) => console.error('  - ' + e));
+    process.exit(1);
+  }
+}
+
+// =========================================================================
 // SUBCOMMAND 5: build
 // =========================================================================
 function validateCurriculumSchema(c, { allowLegacy3Maps = false, allowLegacyOverview = false, allowLegacyScenarios = false } = {}) {
@@ -550,34 +869,12 @@ function validateCurriculumSchema(c, { allowLegacy3Maps = false, allowLegacyOver
   validateExecEdges(c.businessFlow?.edges, 'businessFlow.edges');
   if (c.layeredArch) validateExecEdges(c.layeredArch.edges, 'layeredArch.edges');
 
-  const VALID_DIFF_OPS = new Set(['add', 'mod', 'guard', 'ret']);
-  if (c.scenarios === undefined) {
-    if (!allowLegacyScenarios && !allowLegacyOverview && !allowLegacy3Maps) {
-      die('curriculum.json missing required top-level key: "scenarios" (end-to-end real-world scenario walkthrough with step-by-step Input/Diff/Output data evolution & sourcePath directory sync). Author at least 1 concrete scenario for the target repo, or pass --allow-legacy-scenarios for legacy JSON.');
-    }
-  } else {
-    if (!Array.isArray(c.scenarios) || !c.scenarios.length) die('curriculum.json "scenarios" must be a non-empty array (at least 1 real-world scenario)');
-    for (const sc of c.scenarios) {
-      if (!isNonEmptyStr(sc?.id) || !isNonEmptyStr(sc?.title) || !Array.isArray(sc?.steps) || sc.steps.length < 3) {
-        die(`Invalid scenario entry (requires id, title, and >=3 steps[]): ${JSON.stringify(sc?.id || sc)}`);
-      }
-      for (const stp of sc.steps) {
-        if (!isNonEmptyStr(stp?.title) || !isNonEmptyStr(stp?.inPayload) || !isNonEmptyStr(stp?.outPayload)) {
-          die(`Scenario "${sc.id}" step "${stp?.title || ''}" missing required title/inPayload/outPayload`);
-        }
-        if (!Array.isArray(stp?.diffs) || !stp.diffs.length) {
-          die(`Scenario "${sc.id}" step "${stp.title}" must provide at least 1 structured diff entry in diffs[] ({ op, field, note })`);
-        }
-        for (const df of stp.diffs) {
-          if (!VALID_DIFF_OPS.has(String(df?.op || '').toLowerCase()) || !isNonEmptyStr(df?.field) || !isNonEmptyStr(df?.note)) {
-            die(`Scenario "${sc.id}" step "${stp.title}" has invalid diff entry (op must be add|mod|guard|ret with non-empty field & note)`);
-          }
-        }
-        if (!isNonEmptyStr(stp?.sourcePath)) {
-          die(`Scenario "${sc.id}" step "${stp.title}" missing required sourcePath for right-side panoramic directory sync`);
-        }
-      }
-    }
+  const scRes = validateScenariosSuite(c, c.scenarios, {
+    allowLegacyScenarios: allowLegacyScenarios || allowLegacyOverview || allowLegacy3Maps,
+  });
+  if (scRes.errors.length > 0) {
+    scRes.errors.slice(0, 20).forEach((e) => console.error('  SCENARIO ERR:', e));
+    die(`Build blocked: ${scRes.errors.length} scenario continuity/quality gate error(s).`);
   }
 
   for (const st of c.stations) {
@@ -593,7 +890,7 @@ function validateCurriculumSchema(c, { allowLegacy3Maps = false, allowLegacyOver
   }
 }
 
-function cmdBuild(opts) {
+async function cmdBuild(opts) {
   const repoRoot = path.resolve(opts.repo || '.');
   const curriculum = readJson(path.resolve(opts.curriculum || die('Missing --curriculum')));
   const annDir = path.resolve(opts['annotations-dir'] || die('Missing --annotations-dir'));
@@ -601,6 +898,11 @@ function cmdBuild(opts) {
 
   if (fs.existsSync(outputHtml) && !opts.force) {
     die(`Refusing to overwrite existing HTML "${outputHtml}" (version preservation rule!). Use a new versioned filename (e.g. -v2.html) or pass --force.`);
+  }
+
+  if (opts['scenarios-file']) {
+    const loadedSc = await loadScenariosInput(curriculum, opts['scenarios-file']);
+    curriculum.scenarios = loadedSc.scenarios;
   }
 
   const allowLegacyOverview = Boolean(opts['allow-legacy-overview']);
@@ -678,6 +980,7 @@ function cmdBuild(opts) {
     : '';
   const scList = Array.isArray(curriculum.scenarios) ? curriculum.scenarios : [];
   const scSteps = scList.reduce((acc, s) => acc + (s.steps?.length || 0), 0);
+  const drillSteps = scList.reduce((acc, s) => acc + (s.steps || []).filter((st) => Boolean(st?.drillTarget)).length, 0);
   const retEdges = [
     ...(curriculum.dataFlow?.flows || []),
     ...(curriculum.techArch?.connections || []),
@@ -685,7 +988,7 @@ function cmdBuild(opts) {
     ...(curriculum.layeredArch?.edges || []),
   ].filter((e) => isNonEmptyStr(e?.returnLabel)).length;
   console.log(
-    `Summary: DataFlow=${hydratedStations.length} stations | TechArch=${curriculum.techArch.components.length} comps | BusinessFlow=${curriculum.businessFlow.nodes.length} nodes${laSummary} | Dossiers=${dossierRes.skipped ? 'legacy' : dossierRes.totalExpected} | Scenarios=${scList.length} (${scSteps} steps) | ReturnEdges=${retEdges} | Workbench=${hydratedWorkbench.length} views | AnnotatedLines=${checkedLines} (100%)`
+    `Summary: DataFlow=${hydratedStations.length} stations | TechArch=${curriculum.techArch.components.length} comps | BusinessFlow=${curriculum.businessFlow.nodes.length} nodes${laSummary} | Dossiers=${dossierRes.skipped ? 'legacy' : dossierRes.totalExpected} | Scenarios=${scList.length} (${scSteps} steps, ${drillSteps} drill-downs) | ReturnEdges=${retEdges} | Workbench=${hydratedWorkbench.length} views | AnnotatedLines=${checkedLines} (100%)`
   );
 }
 
@@ -1405,20 +1708,80 @@ async function cmdVerifyHtml(opts) {
           const btn = document.getElementById('btnToggleScenario');
           if (!btn) return { ok: false, reason: 'missing btnToggleScenario' };
           btn.click();
-          const opened = Boolean(ui.scenarioOpen && document.getElementById('scenarioStage'));
+          const dock = document.getElementById('globalScenarioDock');
+          const opened = Boolean(ui.scenarioOpen && dock?.classList.contains('open') && document.getElementById('scenarioStage'));
           const cols = document.querySelectorAll('#scenarioStage .sc-col').length;
           const sc = getActiveScenario();
           const step0Hit = document.querySelector('#ovDirTable tr.dir-primary-hit')?.dataset?.ldirLn || '';
-          let movedOk = true;
+          // Pick a macro step > 0 if available to keep View 1 overview screenshot rich, else Step 1 in overview mode
+          let previewIdx = 0;
           if (sc && sc.steps.length > 1) {
-            document.getElementById('btnScNext')?.click();
-            movedOk = ui.scenarioStepIdx === 1 && Boolean(document.querySelector('#ovDirTable tr.dir-primary-hit'));
+            const macroNext = sc.steps.findIndex((s, i) => i > 0 && !s.drillTarget);
+            previewIdx = macroNext > 0 ? macroNext : 1;
+            applyScenarioStep(previewIdx, { forceOverview: true, scrollBp: true });
           }
-          return { ok: opened && cols === 3 && movedOk, opened, cols, movedOk, step0Hit };
+          const exactChain = previewIdx > 0 ? document.getElementById('scenarioStage')?.dataset?.exactChain === '1' : true;
+          const hasDiffHighlight = Boolean(document.querySelector('#scenarioStage .sc-line.add, #scenarioStage .sc-line.mod, #scenarioStage .sc-line.del'));
+          const dirStillSynced = !getTreeIndex() || Boolean(document.querySelector('#ovDirTable tr.dir-primary-hit'));
+          return {
+            ok: opened && cols === 3 && ui.scenarioStepIdx === previewIdx && dirStillSynced && hasDiffHighlight,
+            opened, cols, previewIdx, exactChain, hasDiffHighlight, dirStillSynced, step0Hit
+          };
         })()`);
-        recordCheck(scRes.ok, `Live 4-map Scenario Walkthrough Stage check failed: ${JSON.stringify(scRes)}`);
+        recordCheck(scRes.ok, `Live 4-map Scenario Walkthrough Dock check failed: ${JSON.stringify(scRes)}`);
         await sleep(160);
         await saveShot('shot_12_dark_scenario_stage.png');
+
+        // Check 24: Strict Verbatim Output->Input Continuity across ALL authored scenarios
+        const scChainRes = await cdp.eval(`(() => {
+          const authored = Array.isArray(DATA.scenarios) ? DATA.scenarios : [];
+          if (!authored.length) return { ok: true, skipped: true };
+          const breaks = [];
+          for (const sc of authored) {
+            for (let i = 1; i < (sc.steps || []).length; i++) {
+              const prevOut = normScenarioPayload(sc.steps[i - 1].outPayload);
+              const curIn = normScenarioPayload(sc.steps[i].inPayload);
+              if (prevOut !== curIn) breaks.push(sc.id + ':' + i + '->' + (i + 1));
+            }
+          }
+          return { ok: breaks.length === 0, scenarios: authored.length, breaks };
+        })()`);
+        recordCheck(scChainRes.ok, `Scenario verbatim Output->Input handoff continuity check failed: ${JSON.stringify(scChainRes)}`);
+
+        // Check 25: Cross-View Sub-Module Auto-Drill (View 1 -> View 3/2) with persistent dock & seamless return
+        const scDrillRes = await cdp.eval(`(() => {
+          const sc = getActiveScenario();
+          const drillIdx = (sc?.steps || []).findIndex(s => Boolean(resolveDrillTargetMeta(s.drillTarget)));
+          if (drillIdx < 0) return { ok: true, hasDrill: false };
+          ui.scenarioAutoDrill = true;
+          applyScenarioStep(drillIdx);
+          const step = sc.steps[drillIdx];
+          const dt = resolveDrillTargetMeta(step.drillTarget);
+          const drilledViewOk = ui.view === dt.view;
+          const targetHitOk = dt.view === 'workbench'
+            ? (wbCurMod()?.id === dt.moduleId && (!dt.nodeId || wb.activeNodeId === dt.nodeId))
+            : (progress.currentStationId === dt.stationId && (!dt.stepId || ui.activeStepId === dt.stepId));
+          const dockStillOpen = Boolean(ui.scenarioOpen && document.getElementById('globalScenarioDock')?.classList.contains('open') && document.querySelectorAll('#scenarioStage .sc-col').length === 3);
+          const hasSubPill = Boolean(document.getElementById('scViewContextPill')?.classList.contains('sub'));
+          const hasChainBadge = drillIdx === 0 || Boolean(document.getElementById('scExactChainBadge'));
+          return {
+            ok: drilledViewOk && targetHitOk && dockStillOpen && hasSubPill && hasChainBadge,
+            hasDrill: true, drillIdx, view: ui.view, wantView: dt.view, targetHitOk, dockStillOpen, hasSubPill, hasChainBadge
+          };
+        })()`);
+        recordCheck(scDrillRes.ok, `Cross-view sub-module auto-drill check failed: ${JSON.stringify(scDrillRes)}`);
+        if (scDrillRes.hasDrill) {
+          await sleep(220);
+          await saveShot('shot_13_dark_scenario_drilldown.png');
+          // Verify toggling "仅留全景" smoothly returns to View 1 without closing scenario dock
+          const toggleBackOk = await cdp.eval(`(() => {
+            document.getElementById('btnScDrillToggle')?.click();
+            const backToOv = ui.view === 'overview' && ui.scenarioOpen && !ui.scenarioAutoDrill;
+            document.getElementById('btnScDrillToggle')?.click();
+            return backToOv && ui.scenarioAutoDrill;
+          })()`);
+          if (!toggleBackOk) issues.push('Scenario auto-drill toggle back to overview failed');
+        }
         await cdp.eval(`document.getElementById('btnScClose')?.click()`);
         await sleep(80);
       }
@@ -1598,9 +1961,10 @@ if (cmd === 'scan') cmdScan(opts);
 else if (cmd === 'prepare-notes') cmdPrepareNotes(opts);
 else if (cmd === 'verify-notes') cmdVerifyNotes(opts);
 else if (cmd === 'verify-dossiers') cmdVerifyDossiers(opts);
-else if (cmd === 'build') cmdBuild(opts);
+else if (cmd === 'verify-scenarios') await cmdVerifyScenarios(opts);
+else if (cmd === 'build') await cmdBuild(opts);
 else if (cmd === 'verify-html') await cmdVerifyHtml(opts);
 else {
-  console.error('Usage: node repo_mastery_cli.mjs <scan|prepare-notes|verify-notes|verify-dossiers|build|verify-html> [--options]');
+  console.error('Usage: node repo_mastery_cli.mjs <scan|prepare-notes|verify-notes|verify-dossiers|verify-scenarios|build|verify-html> [--options]');
   process.exit(1);
 }

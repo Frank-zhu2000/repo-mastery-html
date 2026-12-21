@@ -51,7 +51,7 @@
 
 <div align="center">
   <img src="./docs/assets/demo-walkthrough.gif" alt="全链路交互式源码学习系统最新动图演示（四大蓝图 + 双向往返双轨 + 实时场景全流程 Diff 演化 + 右侧全景目录联动 + 6 维导读 + Ctrl+K + View 2 粘滞目录双页签 + 模块图谱）" width="100%" />
-  <p><sub><b>最新全功能交互动图实录：</b>四大总览蓝图（含 <code>①/↩/⚡/∥/◇</code> 执行序与双向返回双轨）与右侧全景源码目录联动 → <b><code>🎬 场景演示</code></b>（跨四图全流程播放 + 3 栏传入/Diff/传出实时演化 + 目录同步跳转）→ 全屏 6 维导读与 <code>Ctrl+K</code> 全域搜索 → View 2 左栏 100% 逐行中文源码 / 粘滞全景目录双页签 ↔ 模块图谱 ↔ 浅色主题。</sub></p>
+  <p><sub><b>最新全功能交互动图实录：</b>四大总览蓝图（含 <code>①/↩/⚡/∥/◇</code> 执行序与双向返回双轨）与右侧全景目录联动 → <b><code>🎬 场景演示</code> 跨视图无缝接力</b>（100% 字面承接 <code>本步传入 === 上步传出</code> + 逐行标色 Diff + 自动钻入鉴权/RAG 子流程图与逐行中文源码、跑完自动回全景）→ 全屏 6 维导读 → View 2 左栏逐行中文源码 / 粘滞全景目录双页签 ↔ 浅色主题。</sub></p>
 </div>
 
 <table>
@@ -69,14 +69,14 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="./docs/assets/13-overview-scenario-stage.png" alt="🎬 实时场景全流程演示：三屏同框联动（蓝图动画 + 3栏 Diff 演化 + 右侧全景目录同步跳转）" width="100%" />
+      <img src="./docs/assets/13-overview-scenario-stage.png" alt="🎬 实时场景全流程演示：100% 字面承接 + 逐行 Diff 标色 + 右侧全景目录同步跳转" width="100%" />
       <br />
-      <sub><b>🎬 实时场景全流程演示（三屏同框联动）</b><br />右上角一键开播真实业务场景：蓝图去程→回程动画 + 3 栏 <code>传入 | Diff | 传出</code> + 右侧目录同步跳至执行源码</sub>
+      <sub><b>🎬 实时场景演示（全局常驻坞 · 全景视图）</b><br />强制 <code>本步传入 === 上步传出</code>（绿标承接）+ <code>+绿/~黄/-红</code> 逐行 Diff + 双向返程动画 + 右侧目录同步跳至执行源码</sub>
     </td>
     <td width="50%" align="center">
-      <img src="./docs/assets/09-overview-techarch.png" alt="图二：技术架构边界、多出边执行顺序与双向返程" width="100%" />
+      <img src="./docs/assets/14-scenario-submodule-drilldown.png" alt="🔍 场景演示跨视图自动钻入子模块：左栏逐行中文源码 + 右栏模块子流程图 + 底部 3 栏 Diff 坞常驻不断线" width="100%" />
       <br />
-      <sub><b>图二 · 技术架构边界与执行时序</b><br />虚线安全边界 × 正交路由，清晰标注 <code>①/②/③</code> 顺序、<code>↩</code> 返回数据与爆炸半径视角</sub>
+      <sub><b>🔍 跨视图子模块自动钻入接力演示</b><br />走到复杂模块内部自动切入 View 3 子流程图 + 左栏逐行中文源码，底部 3 栏 Diff 坞常驻不断线，跑完自动回到全景</sub>
     </td>
   </tr>
   <tr>
@@ -118,6 +118,14 @@
 </table>
 
 <details>
+<summary>🏛️ 图二 · 技术架构边界、多出边执行顺序与双向返程实拍</summary>
+<br />
+<div align="center">
+  <img src="./docs/assets/09-overview-techarch.png" alt="图二：技术架构边界、多出边执行顺序与双向返程" width="100%" />
+</div>
+</details>
+
+<details>
 <summary>🧭 图三 · 端到端业务流程泳道图 + 右侧全景目录联动实拍</summary>
 <br />
 <div align="center">
@@ -149,10 +157,10 @@
 | :--- | :--- | :--- | :--- |
 | **全景视野与时序** | 动辄数千文件，极易迷失在目录里 | 只给静态文字列表或零散片段 | **四张交互全景蓝图**（数据流 + 技术架构边界 + 业务泳道 + **L1–LN 分层架构协议**）+**四图执行顺序与双向往返双轨（`① / ↩ / ⚡ / ∥ / ◇`）** + **右侧全景源码目录双向联动** + **全节点 6 维独立导读百科** |
 | **逐行理解** | 缺少中文注释，看不懂业务上下文 | 泛泛解释函数名，源码行对不上 | **100% 非空源码行中文精注**（含原注释翻译与 `}` 结构结束说明）+ **View 2 左栏「本站源码 ↔ 全景目录」粘滞双页签** |
-| **数据流与场景演化** | 参数怎么流转、在哪改字段全靠脑补 | 往往省略真实结构体与报文示例 | **右上角一键 `🎬 场景演示`**：跨四图通播真实场景，3 栏实时展示 `📥 传入 | ⚙️ Diff (+新增/~变换/🔒校验/↩返回) | 📤 传出` 并同步跳转右侧目录；每站另有独立 I/O 数据契约与真实报文 |
-| **源码真实性** | 自己翻太慢 | AI 容易“幻觉”编造函数与行号 | **构建期从仓库逐字读取切片**，行号越界、缺少注释或缺少真实场景 `scenarios[]` 直接阻断构建 |
+| **数据流与场景演化** | 参数怎么流转、在哪改字段全靠脑补 | 往往省略真实结构体与报文示例 | **跨视图常驻 `🎬 场景演示` 坞**：强制 **100% 字面承接（`本步传入 === 上步传出`）** + 逐行 `+绿/~黄/-红` 自动标色，遇复杂模块自动钻入 **View 3 子流程图 + 逐行中文源码**接力演示不断线，跑完自动回到全景 |
+| **源码真实性** | 自己翻太慢 | AI 容易“幻觉”编造函数与行号 | **构建期从仓库逐字读取切片**，行号越界、缺少注释、缺少场景或上下步报文脱节直接阻断构建 |
 | **复习与面试转化** | 看完后忘，难以系统复述给面试官 | 无进度追踪与交互自测 | 内置 **4 选 1 闯关绿灯 + 3 分钟面试提词器 + 红黑榜 + 结业总考 + `Ctrl+K` 检索** |
-| **视觉与排版验收** | 无 | 生成的 Mermaid/SVG 常重叠截断 | 零依赖 **Headless Edge/Chrome CDP 校验**，强制 `0` SVG 碰撞溢出 + **23 项交互断言 + 12 张深浅色截图目检** |
+| **视觉与排版验收** | 无 | 生成的 Mermaid/SVG 常重叠截断 | 零依赖 **Headless Edge/Chrome CDP 校验**，强制 `0` SVG 碰撞溢出 + **25 项交互断言 + 13 张深浅色截图目检** |
 
 ---
 
@@ -198,7 +206,7 @@ git clone https://github.com/Frank-zhu2000/repo-mastery-html.git ~/.gemini/skill
 
 | 视图 | 核心模块 | 关键交互与学习体验 |
 | :--- | :--- | :--- |
-| **🏛️ 视图 1<br />架构与全链路总览** | **四大全景蓝图 + 执行时序与场景推演 + 右侧全景目录 + 6 维导读** | **图一**（数据流）· **图二**（技术边界与爆炸半径）· **图三**（业务泳道与 SLA）· **图四**（`L1–LN` 分层与跨层右通道绕行）；四图统一标注 `①/↩/⚡/∥/◇` 执行顺序与双向往返轨，右上角一键 **`▶ 按序演示`** 与 **`🎬 场景演示`**（3 栏 `📥 传入 \| ⚙️ Diff \| 📤 传出` 实时演化），左侧画布与**右侧全景源码目录**双向联动，配图下 2 列 & `⛶` 全屏 6 维导读 |
+| **🏛️ 视图 1<br />架构与全链路总览** | **四大全景蓝图 + 跨视图场景接力坞 + 右侧全景目录 + 6 维导读** | **图一**（数据流）· **图二**（技术边界与爆炸半径）· **图三**（业务泳道与 SLA）· **图四**（`L1–LN` 分层与跨层右通道绕行）；四图统一标注 `①/↩/⚡/∥/◇` 执行序与双向往返轨，右上角一键 **`▶ 按序演示`** 与 **`🎬 场景演示`**（强制 `本步传入 === 上步传出` + 逐行标色 Diff + 复杂模块自动钻入 View 3 子流程图与逐行源码接力演示），配右侧全景目录双向联动与 6 维导读 |
 | **🚆 视图 2<br />沿链路循序精读** | **地铁进度条 + 左栏源码/目录粘滞双页签 + 5-STEP 工坊** | 左侧支持 **「📄 本站源码 ↔ 🗂️ 全景目录」双页签切换**（切至全景目录后点击右侧微流转/切换站点保持目录页签并自动跳到新文件）+ 100% 逐行中文精注；右侧 **STEP 1**（痛点类比）→ **STEP 2**（微流转与避坑）→ **STEP 3**（I/O 契约与真实报文）→ **STEP 4**（闯关自测）→ **STEP 5**（面试口述） |
 | **🗂️ 视图 3<br />目录与模块图谱** | **全中文目录树 ↔ 模块 1-to-1 下钻流程图** | 左侧完整中文备注目录树（实时过滤 + 复制）↔ 右侧模块卡片点击下钻专属流程图，支持拖拽平移、滚轮缩放、流向动效、自动演练与全链路回跳 |
 | **🎯 视图 4 & 全局** | **面试总考 · `Ctrl+K` 检索 · 双主题 · 防覆盖保护** | 3 分钟 4 段式提词器 + 外围胶水红黑榜 + 结业总考；内置 **`Ctrl+K` 全域搜索（含图二组件与图四分层模块考点）**、**18+ 语言语法高亮与 `plain` 回退**、`💬 行下 / 行尾 / 隐藏` 三态备注、深浅色切换与版本留存防覆盖 |
@@ -211,14 +219,14 @@ git clone https://github.com/Frank-zhu2000/repo-mastery-html.git ~/.gemini/skill
 flowchart LR
     S0["0. 版本留存保护<br/>绝不修改/覆盖旧版"] --> S1["1. scan<br/>本地摸底或 GitHub 浅克隆"]
     S1 --> S2["2. 架构与规模规划<br/>四大蓝图 + 自适应站点数与层数"]
-    S2 --> S3["3. curriculum + verify-dossiers<br/>5-STEP + 四图档案 + scenarios 场景"]
+    S2 --> S3["3. curriculum + verify-dossiers + verify-scenarios<br/>5-STEP + 四图档案 + 零跳过场景 4 项硬门禁"]
     S3 --> S4["4. prepare-notes<br/>拆包 + 并行逐行中文精注"]
     S4 --> S5["5. verify-notes<br/>硬校验 MISSING=0"]
     S5 --> S6["6. build<br/>读取真实源码编译单文件 HTML"]
-    S6 --> S7["7. verify-html<br/>Headless CDP 0 溢出 + 23 断言 + 12 截图"]
+    S6 --> S7["7. verify-html<br/>Headless CDP 0 溢出 + 25 断言 + 13 截图"]
 ```
 
-### 手动运行 6 命令 CLI（Node.js `>= 20`，零 npm 依赖）
+### 手动运行 7 命令 CLI（Node.js `>= 20`，零 npm 依赖）
 
 ```bash
 # 1. 扫描本地仓库或浅克隆 GitHub URL -> 生成 scan.json
@@ -227,16 +235,19 @@ node scripts/repo_mastery_cli.mjs scan --github https://github.com/owner/repo --
 # 2. 校验 View 1 四图全节点 6 维独立档案（支持内联或 --dossiers-dir 四图拆分，强校验 role 全局唯一）
 node scripts/repo_mastery_cli.mjs verify-dossiers --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --output ./out/dossiers_report.json
 
-# 3. 按 curriculum.json 真实切片去重并拆分为 N 个均衡批次
+# 3. 校验零跳过跨视图场景（支持内联或 --scenarios-file <.json|.mjs>；强校验字面承接 + drillTarget 下限 + returnLabel 下限 + 目录命中）
+node scripts/repo_mastery_cli.mjs verify-scenarios --curriculum ./out/curriculum.json --scenarios-file ./out/scenarios.mjs --output ./out/scenarios_report.json
+
+# 4. 按 curriculum.json 真实切片去重并拆分为 N 个均衡批次
 node scripts/repo_mastery_cli.mjs prepare-notes --repo ./repo --curriculum ./out/curriculum.json --out-dir ./out/work --batches 8
 
-# 4. 合并并严格校验 100% 非空源码行中文备注覆盖（MISSING=0 方可通过）
+# 5. 合并并严格校验 100% 非空源码行中文备注覆盖（MISSING=0 方可通过）
 node scripts/repo_mastery_cli.mjs verify-notes --repo ./repo --curriculum ./out/curriculum.json --annotations-dir ./out/annotations --output ./out/notes_report.json
 
-# 5. 读取真实源码编译单文件离线 HTML（内置防覆盖保护；默认强校验四图、overviewDossiers 与 scenarios[]；兼容旧版可传 --allow-legacy-3maps / --allow-legacy-overview / --allow-legacy-scenarios）
-node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
+# 6. 读取真实源码编译单文件离线 HTML（内置防覆盖保护；支持 --dossiers-dir 与 --scenarios-file；兼容旧版可传 --allow-legacy-*）
+node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --scenarios-file ./out/scenarios.mjs --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
 
-# 6. Headless Edge/Chrome CDP 自动化 0 溢出校验 + 23 项交互断言 + 12 张深浅色截图采集
+# 7. Headless Edge/Chrome CDP 自动化 0 溢出校验 + 25 项交互断言（含 100% 字面承接与跨视图子模块自动钻入）+ 13 张深浅色截图采集
 node scripts/repo_mastery_cli.mjs verify-html --html ./out/project-mastery-v1.html --shots-dir ./out/screenshots --port 9345 --output ./out/cdp_report.json
 ```
 
@@ -256,12 +267,13 @@ repo-mastery-html/
 │   ├── .nojekyll                           # 禁用 Jekyll，直出静态单文件 HTML
 │   └── assets/                             # 自适应深浅色矢量 Banner 与实拍演示图
 ├── scripts/
-│   ├── repo_mastery_cli.mjs                # 零依赖 6 命令 CLI（scan/verify-dossiers/prepare-notes/verify-notes/build/verify-html）
-│   └── render_template.mjs                 # 通用化单文件 HTML 渲染引擎（四大蓝图 + 双向往返/场景演示 + 全景目录联动 + 18+ 语言）
+│   ├── repo_mastery_cli.mjs                # 零依赖 7 命令 CLI（scan/verify-dossiers/verify-scenarios/prepare-notes/verify-notes/build/verify-html）
+│   └── render_template.mjs                 # 通用化单文件 HTML 渲染引擎（四大蓝图 + 跨视图场景坞/自动钻入 + 逐行 Diff + 全景目录联动 + 18+ 语言）
 ├── references/
 │   ├── schema_spec.md                      # curriculum.json、layeredArch、overviewDossiers、scenarios[] 与 4 类原型规范
 │   ├── v7_parity_checklist.md              # 零遗漏 11 大支柱验收清单
 │   ├── dossier_author_prompt.md            # 并行 4 路 dossier_author 子代理视角编写规范
+│   ├── scenario_author_prompt.md           # 零跳过 scenario_author 场景编写协议（链式 .mjs 模板 + 4 项硬门禁）
 │   └── annotator_prompt.md                 # 并行 code_annotator 子代理逐行中文注释规范
 ├── examples/
 │   └── minimal_curriculum.example.json     # 含完整 3 站 + 3 层图四 + 双向返程 + 实时场景 + 13 档案的最小可运行示例

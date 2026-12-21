@@ -51,7 +51,7 @@
 
 <div align="center">
   <img src="./docs/assets/demo-walkthrough.gif" alt="Latest Interactive Walkthrough: 4 Blueprints + Bidirectional Return Tracks + Live 3-Col Scenario Walkthrough + Linked Panoramic Directory + 6-Dim Dossiers + Ctrl+K + Sticky Directory Tab + Module Flows" width="100%" />
-  <p><sub><b>Latest Full Interactive Walkthrough:</b> 4 overview blueprints (<code>①/↩/⚡/∥/◇</code> execution order &amp; bidirectional return dual-tracks) synced with the right Panoramic Source Directory → <b><code>🎬 Scenario Walkthrough</code></b> (cross-4-map live replay + 3-col Input/Diff/Output stage + auto-jumping directory tree) → Fullscreen 6-dim dossiers &amp; <code>Ctrl+K</code> search → View 2 100% per-line code / sticky directory dual-tab ↔ module drill-down ↔ light theme.</sub></p>
+  <p><sub><b>Latest Full Interactive Walkthrough:</b> 4 overview blueprints (<code>①/↩/⚡/∥/◇</code> execution order &amp; bidirectional return dual-tracks) synced with the right Panoramic Directory → <b><code>🎬 Scenario Dock</code> Cross-View Relay</b> (100% verbatim <code>Input === prev.Output</code> + colorized line diff + auto-drill into Auth/RAG sub-flowcharts &amp; line-by-line annotated code, returning cleanly to Overview) → Fullscreen 6-dim dossiers → View 2 code / sticky directory dual-tab ↔ light theme.</sub></p>
 </div>
 
 <table>
@@ -69,14 +69,14 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="./docs/assets/13-overview-scenario-stage.png" alt="Live End-to-End Scenario Walkthrough Stage: 3-Pane Simultaneous View" width="100%" />
+      <img src="./docs/assets/13-overview-scenario-stage.png" alt="Live End-to-End Scenario Dock (Overview): 100% Verbatim Chain + Colorized Line Diff + Synced Directory" width="100%" />
       <br />
-      <sub><b>🎬 Live End-to-End Scenario Walkthrough (3-Pane Live Sync)</b><br />One-click domain scenario playback: forward→return blueprint wave + 3-col <code>Input | Diff | Output</code> + auto-jumping source directory</sub>
+      <sub><b>🎬 Live Scenario Dock (Overview Mode)</b><br />Enforces verbatim <code>Input === prev.Output</code> + <code>+green/~amber/-rose</code> line diff + round-trip wave + auto-jumping source directory</sub>
     </td>
     <td width="50%" align="center">
-      <img src="./docs/assets/09-overview-techarch.png" alt="Map 2: Tech Architecture Boundaries with Multi-Exit Execution Sequence and Return Tracks" width="100%" />
+      <img src="./docs/assets/14-scenario-submodule-drilldown.png" alt="Cross-View Sub-Module Auto-Drill: Annotated Source Code + Module Sub-Flowchart + Persistent 3-Col Diff Dock" width="100%" />
       <br />
-      <sub><b>Map 2 · Tech Architecture Boundaries &amp; Execution Timing</b><br />Dashed trust boundaries × orthogonal routing with <code>①/②/③</code> sequence badges, <code>↩</code> return data &amp; blast-radius dossiers</sub>
+      <sub><b>🔍 Cross-View Sub-Module Auto-Drill Relay</b><br />Automatically zooms into View 3 sub-flowcharts + 100% per-line annotated code for complex internals while keeping the 3-col Diff Dock live</sub>
     </td>
   </tr>
   <tr>
@@ -118,6 +118,14 @@
 </table>
 
 <details>
+<summary>🏛️ Map 2 · Tech Architecture Boundaries, Execution Timing &amp; Bidirectional Return Tracks</summary>
+<br />
+<div align="center">
+  <img src="./docs/assets/09-overview-techarch.png" alt="Map 2: Tech Architecture Boundaries with Multi-Exit Execution Sequence and Return Tracks" width="100%" />
+</div>
+</details>
+
+<details>
 <summary>🧭 Map 3 · End-to-End Business Swimlanes + Linked Panoramic Directory Preview</summary>
 <br />
 <div align="center">
@@ -149,10 +157,10 @@
 | :--- | :--- | :--- | :--- |
 | **Big-Picture & Timing** | Easy to get lost in thousands of files | Static bullet lists or disconnected prose | **4 Interactive Overview Blueprints** (Dataflow + Tech Boundaries + Business Swimlanes + **L1–LN Layered Architecture**) + **Unified Execution Order & Bidirectional Return Dual-Tracks (`① / ↩ / ⚡ / ∥ / ◇`)** + **Linked Panoramic Source Directory Dock** + **Full-Node 6-Dim Dossiers** |
 | **Line-by-Line Clarity** | Sparse comments, missing context | High-level handwaving disconnected from real lines | **100% Per-Line Source Annotations** (`MISSING=0` build gate) + **View 2 Sticky `Station Source ↔ Panoramic Directory` Dual-Tab** |
-| **Live Data Evolution** | Must mentally trace struct mutations | Usually omits concrete payloads & parameter tables | **Top-Right `🎬 Scenario Walkthrough`**: cross-4-map live replay with a 3-col `📥 Input | ⚙️ Diff (+Add/~Transform/🔒Guard/↩Return) | 📤 Output` stage synced to the right directory tree, plus per-station I/O contracts |
-| **Source Authenticity** | Slow manual cross-referencing | AI often hallucinates line numbers or symbols | **Verbatim slicing at build time** — out-of-range slices, missing line notes, or missing `scenarios[]` fail the build immediately |
+| **Live Data Evolution** | Must mentally trace struct mutations | Usually omits concrete payloads & parameter tables | **Persistent Cross-View `🎬 Scenario Dock`**: enforces **100% verbatim `Step[k].Input === Step[k-1].Output`** with line-level `+green/~amber/-rose` diff highlighting, seamlessly auto-drills into **View 3 sub-flowcharts + annotated source code** for complex modules, and returns to Overview cleanly |
+| **Source Authenticity** | Slow manual cross-referencing | AI often hallucinates line numbers or symbols | **Verbatim slicing at build time** — out-of-range slices, missing line notes, missing scenarios, or broken handoff chains fail the build immediately |
 | **Retention & Interviews** | Quickly forgotten after reading | Zero active recall or progress tracking | Built-in **quizzes with completion sync + 3-min interview teleprompter + skip guide + `Ctrl+K` search** |
-| **Visual QA** | N/A | Diagrams frequently clip or overlap labels | Zero-dep **Headless Edge/Chrome CDP verification** asserting `0` SVG `getBBox()` collisions + **23 interactive checks + 12 screenshots** |
+| **Visual QA** | N/A | Diagrams frequently clip or overlap labels | Zero-dep **Headless Edge/Chrome CDP verification** asserting `0` SVG `getBBox()` collisions + **25 interactive checks + 13 screenshots** |
 
 ---
 
@@ -198,7 +206,7 @@ Once installed, simply ask your AI coding agent:
 
 | View | Modules | Interactive Experience |
 | :--- | :--- | :--- |
-| **🏛️ View 1<br />Architecture & Flows** | **4 Blueprints + Execution Replay & Live Scenarios + Panoramic Directory Dock + 6-Dim Dossiers** | **Maps 1–4** (Dataflow · Tech Boundaries · Business Swimlanes · `L1–LN` Layered Architecture with right-gutter bypass); unified `①/↩/⚡/∥/◇` execution semantics & bidirectional return dual-tracks, top-right **`▶ Ordered Replay`** & **`🎬 Scenario Walkthrough`** (3-col `📥 Input \| ⚙️ Diff \| 📤 Output` stage), **left blueprint ↔ right panoramic directory** live sync, plus inline 2-col & `⛶` fullscreen 6-dim dossiers |
+| **🏛️ View 1<br />Architecture & Flows** | **4 Blueprints + Cross-View Scenario Dock + Panoramic Directory + 6-Dim Dossiers** | **Maps 1–4** (Dataflow · Tech Boundaries · Business Swimlanes · `L1–LN` Layered Architecture with right-gutter bypass); unified `①/↩/⚡/∥/◇` execution timing & bidirectional return dual-tracks, top-right **`▶ Ordered Replay`** & **`🎬 Scenario Walkthrough`** (100% verbatim `Input === prev.Output` + colorized line diff + auto-drill into View 3 sub-flowcharts & line-by-line source code), live right directory sync & 6-dim dossiers |
 | **🚆 View 2<br />Station-by-Station Studio** | **Metro Progress Bar + Sticky Source/Directory Dual-Tab + 5-STEP Studio** | Left pane toggles **`📄 Station Source ↔ 🗂️ Panoramic Directory`** (stays on the directory tab and jumps highlight cleanly when clicking right-side micro-flow nodes or switching stations) with 100% per-line annotations; right pane delivers **STEP 1** (Analogy) → **STEP 2** (Micro-Flow & Pitfalls) → **STEP 3** (I/O Contracts) → **STEP 4** (Quiz) → **STEP 5** (30s Pitch) |
 | **🗂️ View 3<br />Directory & Module Maps** | **Annotated Directory Tree ↔ 1-to-1 Drill-Down Diagrams** | Filterable, copyable project tree ↔ overview cards that drill down into zoomable, pannable, animated sub-flow diagrams paired with Flow Stations |
 | **🎯 View 4 & Global** | **Interview Exam · `Ctrl+K` Search · Dual Themes · Non-Overwrite** | 3-min structured pitch + peripheral skip guide + mastery exam; **`Ctrl+K` global search (incl. Map 2 components & Map 4 layered modules)**, **18+ language syntax highlighting + `plain` fallback**, 3 annotation display modes, Dark/Light themes & version-safe output |
@@ -211,14 +219,14 @@ Once installed, simply ask your AI coding agent:
 flowchart LR
     S0["0. Version Guard<br/>Preserve prior HTML versions"] --> S1["1. scan<br/>Local scan or shallow clone"]
     S1 --> S2["2. Blueprint Design<br/>4 maps + adaptive scale & layers"]
-    S2 --> S3["3. curriculum + verify-dossiers<br/>5-STEP + 4-map dossiers + scenarios"]
+    S2 --> S3["3. curriculum + verify-dossiers + verify-scenarios<br/>5-STEP + 4-map dossiers + 4-gate zero-skip scenarios"]
     S3 --> S4["4. prepare-notes<br/>Balanced batches + parallel annotators"]
     S4 --> S5["5. verify-notes<br/>Enforce MISSING=0 coverage"]
     S5 --> S6["6. build<br/>Hydrate verbatim code to single HTML"]
-    S6 --> S7["7. verify-html<br/>Headless CDP 0-overflow + 23 checks + 12 shots"]
+    S6 --> S7["7. verify-html<br/>Headless CDP 0-overflow + 25 checks + 13 shots"]
 ```
 
-### Run the Zero-Dependency 6-Command CLI Directly (`Node.js >= 20`)
+### Run the Zero-Dependency 7-Command CLI Directly (`Node.js >= 20`)
 
 ```bash
 # 1. Scan a local workspace or shallow-clone a GitHub URL into scan.json
@@ -227,16 +235,19 @@ node scripts/repo_mastery_cli.mjs scan --github https://github.com/owner/repo --
 # 2. Verify all View 1 per-node 6-dimension dossiers across all 4 maps (inline or --dossiers-dir, enforcing unique roles)
 node scripts/repo_mastery_cli.mjs verify-dossiers --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --output ./out/dossiers_report.json
 
-# 3. Deduplicate code slices from curriculum.json into balanced annotation batches
+# 3. Verify zero-skip cross-view scenarios (inline or --scenarios-file <.json|.mjs>; enforces verbatim chain, drillTarget floor, returnLabel floor & dir_tree match)
+node scripts/repo_mastery_cli.mjs verify-scenarios --curriculum ./out/curriculum.json --scenarios-file ./out/scenarios.mjs --output ./out/scenarios_report.json
+
+# 4. Deduplicate code slices from curriculum.json into balanced annotation batches
 node scripts/repo_mastery_cli.mjs prepare-notes --repo ./repo --curriculum ./out/curriculum.json --out-dir ./out/work --batches 8
 
-# 4. Verify 100% non-empty source line annotation coverage (exits non-zero if MISSING > 0)
+# 5. Verify 100% non-empty source line annotation coverage (exits non-zero if MISSING > 0)
 node scripts/repo_mastery_cli.mjs verify-notes --repo ./repo --curriculum ./out/curriculum.json --annotations-dir ./out/annotations --output ./out/notes_report.json
 
-# 5. Build standalone offline HTML with verbatim source hydration & overwrite guard (enforces 4 maps, overviewDossiers & scenarios[]; legacy opt-outs: --allow-legacy-3maps / --allow-legacy-overview / --allow-legacy-scenarios)
-node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
+# 6. Build standalone offline HTML with verbatim source hydration & overwrite guard (supports --dossiers-dir & --scenarios-file; legacy opt-outs: --allow-legacy-*)
+node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --scenarios-file ./out/scenarios.mjs --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
 
-# 6. Run Headless Edge/Chrome CDP verification (0 console errors, 0 SVG overflow, 23 interactive checks) & capture 12 screenshots
+# 7. Run Headless Edge/Chrome CDP verification (0 console errors, 0 SVG overflow, 25 interactive checks incl. verbatim chain & auto-drill) & capture 13 screenshots
 node scripts/repo_mastery_cli.mjs verify-html --html ./out/project-mastery-v1.html --shots-dir ./out/screenshots --port 9345 --output ./out/cdp_report.json
 ```
 
@@ -256,12 +267,13 @@ repo-mastery-html/
 │   ├── .nojekyll                           # Bypass Jekyll so standalone HTML serves cleanly
 │   └── assets/                             # Adaptive Dark/Light SVG banners & showcase PNGs
 ├── scripts/
-│   ├── repo_mastery_cli.mjs                # Zero-dependency 6-command CLI
-│   └── render_template.mjs                 # Generic single-file HTML renderer (4 maps + round-trip tracks/scenarios + linked directory dock + 18+ langs)
+│   ├── repo_mastery_cli.mjs                # Zero-dependency 7-command CLI
+│   └── render_template.mjs                 # Generic single-file HTML renderer (4 maps + cross-view scenario dock/auto-drill + live diff + 18+ langs)
 ├── references/
 │   ├── schema_spec.md                      # Complete curriculum.json, layeredArch, overviewDossiers, scenarios[] & 4-archetype schema
 │   ├── v7_parity_checklist.md              # Zero-omission 11-pillar acceptance checklist
 │   ├── dossier_author_prompt.md            # Parallel 4-map dossier_author subagent protocol
+│   ├── scenario_author_prompt.md           # Zero-skip scenario_author protocol (chained .mjs template + 4 hard gates)
 │   └── annotator_prompt.md                 # Parallel code_annotator subagent protocol
 ├── examples/
 │   └── minimal_curriculum.example.json     # Minimal runnable 3-station + 3-layer Map 4 + round-trip edges + live scenario + 13-dossier example

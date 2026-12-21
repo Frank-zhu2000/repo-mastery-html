@@ -1111,12 +1111,13 @@
   "scenarios": [
     {
       "id": "sc_demo_chat",
-      "title": "🚀 真实请求演练：多租户查询从入口鉴权到落库全流程",
-      "badge": "在线全流程演示",
-      "summary": "演示一条带 X-Tenant-ID 的请求如何完成入口收敛、工厂装配流引擎与数据库唯一索引落库。",
+      "title": "🚀 真实请求演练：多租户查询从入口鉴权、子模块工厂装配与唯一落库到最终交付",
+      "badge": "在线全流程 (4步·含子模块钻入)",
+      "summary": "演示一条带 X-Tenant-ID 的请求如何完成入口收敛、钻入核心子模块完成流工厂装配与数据库唯一索引落库，并最终回传响应；每一步传入严格等于上一步传出。",
       "steps": [
         {
           "stepNo": 1,
+          "stepLabel": "1",
           "title": "网关校验并封装上下文",
           "kind": "roundtrip",
           "nodes": { "dataflow": "s1", "techarch": "api", "businessflow": "bn_in", "layeredarch": "la_gw" },
@@ -1124,48 +1125,74 @@
           "sourcePath": "src/gateway.go",
           "sourceAnchor": "src/gateway.go:L9-L20",
           "inTitle": "HTTP GET 原始请求",
-          "inPayload": "GET /chat?q=查询退货政策\nX-Tenant-ID: tenant_demo",
+          "inPayload": "{\n  \"method\": \"GET\",\n  \"path\": \"/chat\",\n  \"headers\": { \"X-Tenant-ID\": \"tenant_demo\" },\n  \"query\": \"查询退货政策\"\n}",
           "diffs": [
-            { "op": "guard", "field": "X-Tenant-ID", "note": "必填校验通过，非空放行" },
-            { "op": "add", "field": "RequestID", "note": "兜底注入 req_generated 用于全链路对账" }
+            { "op": "guard", "field": "X-Tenant-ID", "note": "必填校验通过，提取 `tenant_id=\"tenant_demo\"`" },
+            { "op": "add", "field": "request_id", "note": "兜底注入 `req_generated` 并读取默认流驱动 `driver=\"redis\"`" }
           ],
-          "returnNote": "下游工厂完成装配后向网关返回可写 Stream 句柄。",
+          "returnNote": "下游核心子模块完成装配与落库后，将通过同一条上下文回传最终交付状态。",
           "outTitle": "标准化 ChatContext",
-          "outPayload": "{\"TenantID\":\"tenant_demo\",\"RequestID\":\"req_generated\",\"Query\":\"查询退货政策\"}"
+          "outPayload": "{\n  \"tenant_id\": \"tenant_demo\",\n  \"request_id\": \"req_generated\",\n  \"query\": \"查询退货政策\",\n  \"driver\": \"redis\"\n}"
         },
         {
           "stepNo": 2,
+          "stepLabel": "2.1",
           "title": "工厂装配流管理器驱动",
           "kind": "roundtrip",
+          "drillTarget": { "view": "workbench", "moduleId": "m_core", "nodeId": "n1", "label": "核心流与存储 · 工厂装配" },
           "nodes": { "dataflow": "s2", "techarch": "core", "businessflow": "bn_core", "layeredarch": "la_factory" },
           "activeEdge": { "dataflow": "df_2", "techarch": "c2", "businessflow": "be2", "layeredarch": "le_3" },
           "sourcePath": "src/factory.go",
           "sourceAnchor": "src/factory.go:L12-L25",
-          "inTitle": "ChatContext + driver=redis",
-          "inPayload": "{\"driver\":\"redis\",\"TenantID\":\"tenant_demo\",\"RequestID\":\"req_generated\"}",
+          "inTitle": "承接 Step 1 传出的 ChatContext",
+          "inPayload": "{\n  \"tenant_id\": \"tenant_demo\",\n  \"request_id\": \"req_generated\",\n  \"query\": \"查询退货政策\",\n  \"driver\": \"redis\"\n}",
           "diffs": [
-            { "op": "mod", "field": "driver", "note": "清洗空格并转小写命中 redis 分支" },
-            { "op": "add", "field": "StreamManager", "note": "返回 RedisStreamManager 实例" }
+            { "op": "mod", "field": "driver", "note": "清洗空格并转小写命中 `redis` 分支装配 `RedisStreamManager`" },
+            { "op": "add", "field": "stream_key", "note": "生成租户隔离流键 `stream:tenant_demo:req_generated` 与待落库条目 `status=pending`" }
           ],
-          "returnNote": "数据库完成 UNIQUE 校验落库后返回主键与状态 ACK。",
-          "outTitle": "已绑定的流句柄与落库命令",
-          "outPayload": "{\"mode\":\"redis\",\"stream_key\":\"stream:tenant_demo:req_generated\",\"persist_item\":\"prod_api_token\"}"
+          "returnNote": "流引擎句柄创建就绪后，向同模块下一步传递待持久化记录。",
+          "outTitle": "流句柄与待落库快照",
+          "outPayload": "{\n  \"tenant_id\": \"tenant_demo\",\n  \"request_id\": \"req_generated\",\n  \"query\": \"查询退货政策\",\n  \"driver\": \"redis\",\n  \"stream_key\": \"stream:tenant_demo:req_generated\",\n  \"item_name\": \"chat_req_generated\",\n  \"status\": \"pending\"\n}"
         },
         {
           "stepNo": 3,
-          "title": "租户联合唯一落库交付",
-          "kind": "deliver",
+          "stepLabel": "2.2",
+          "title": "租户联合唯一约束落库",
+          "kind": "roundtrip",
+          "drillTarget": { "view": "workbench", "moduleId": "m_core", "nodeId": "n2", "label": "核心流与存储 · 唯一约束落库" },
           "nodes": { "dataflow": "s3", "techarch": "store", "businessflow": "bn_store", "layeredarch": "la_db" },
+          "activeEdge": { "dataflow": "df_2", "techarch": "c2", "businessflow": "be2", "layeredarch": "le_3" },
           "sourcePath": "migrations/001.sql",
           "sourceAnchor": "migrations/001.sql:L1-L18",
-          "inTitle": "PersistItemCommand",
-          "inPayload": "{\"tenant_id\":\"tenant_demo\",\"item_name\":\"prod_api_token\",\"status\":\"active\"}",
+          "inTitle": "承接 Step 2.1 传出的待落库快照",
+          "inPayload": "{\n  \"tenant_id\": \"tenant_demo\",\n  \"request_id\": \"req_generated\",\n  \"query\": \"查询退货政策\",\n  \"driver\": \"redis\",\n  \"stream_key\": \"stream:tenant_demo:req_generated\",\n  \"item_name\": \"chat_req_generated\",\n  \"status\": \"pending\"\n}",
           "diffs": [
-            { "op": "guard", "field": "UNIQUE(tenant_id,item_name)", "note": "原子拦并发重名写" },
-            { "op": "ret", "field": "id=1024", "note": "向调用方返回权威落库记录与响应 ACK" }
+            { "op": "guard", "field": "UNIQUE(tenant_id,item_name)", "note": "原子拦截并发重名写，守住多租户隔离边界" },
+            { "op": "add", "field": "db_id", "note": "落库生成权威主键 `1024`" },
+            { "op": "mod", "field": "status", "note": "状态由 `pending` 推进为 `active` 并返回给网关" }
           ],
-          "outTitle": "落库行记录 + 客户端响应",
-          "outPayload": "{\"id\":1024,\"tenant_id\":\"tenant_demo\",\"status\":\"active\",\"ack\":true}"
+          "returnNote": "数据库返回权威主键 `db_id=1024` 与 `status=active`，子模块执行结束回到全景交付阶段。",
+          "outTitle": "落库权威记录回执",
+          "outPayload": "{\n  \"tenant_id\": \"tenant_demo\",\n  \"request_id\": \"req_generated\",\n  \"stream_key\": \"stream:tenant_demo:req_generated\",\n  \"item_name\": \"chat_req_generated\",\n  \"db_id\": 1024,\n  \"status\": \"active\"\n}"
+        },
+        {
+          "stepNo": 4,
+          "stepLabel": "3",
+          "title": "流式响应回传交付",
+          "kind": "deliver",
+          "nodes": { "dataflow": "s3", "techarch": "api", "businessflow": "bn_store", "layeredarch": "la_gw" },
+          "activeEdge": { "dataflow": "df_1", "techarch": "c1", "businessflow": "be1", "layeredarch": "le_2" },
+          "sourcePath": "src/gateway.go",
+          "sourceAnchor": "src/gateway.go:L9-L20",
+          "inTitle": "承接 Step 2.2 传出的落库权威回执",
+          "inPayload": "{\n  \"tenant_id\": \"tenant_demo\",\n  \"request_id\": \"req_generated\",\n  \"stream_key\": \"stream:tenant_demo:req_generated\",\n  \"item_name\": \"chat_req_generated\",\n  \"db_id\": 1024,\n  \"status\": \"active\"\n}",
+          "diffs": [
+            { "op": "mod", "field": "status", "note": "终态收敛为 `completed` 并封装 `http_status=200`" },
+            { "op": "ret", "field": "ack", "note": "向调用方返回最终成功回执，闭合全链路" }
+          ],
+          "returnNote": "客户端完整收到带 `request_id`、`stream_key` 与 `db_id=1024` 的成功响应。",
+          "outTitle": "客户端最终交付响应",
+          "outPayload": "{\n  \"http_status\": 200,\n  \"request_id\": \"req_generated\",\n  \"stream_key\": \"stream:tenant_demo:req_generated\",\n  \"db_id\": 1024,\n  \"status\": \"completed\",\n  \"ack\": true\n}"
         }
       ]
     }
