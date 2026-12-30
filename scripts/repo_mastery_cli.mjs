@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // repo-mastery-html CLI Engine (Node.js >= 20, zero npm dependencies)
-// Subcommands: scan | prepare-notes | verify-notes | verify-dossiers | verify-scenarios | build | verify-html
+// Subcommands: scan | prepare-notes | verify-notes | verify-dossiers | verify-scenarios | build | verify-html | build-tour | verify-tour
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -10,6 +10,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { renderMasteryHtml } from './render_template.mjs';
+import { renderLiveTourHtml } from './render_tour_template.mjs';
 
 function parseArgs(argv) {
   const cmd = argv[2];
@@ -904,6 +905,9 @@ async function cmdBuild(opts) {
     const loadedSc = await loadScenariosInput(curriculum, opts['scenarios-file']);
     curriculum.scenarios = loadedSc.scenarios;
   }
+  if (opts['live-tour-href']) {
+    curriculum.meta = { ...(curriculum.meta || {}), liveTourHref: opts['live-tour-href'] };
+  }
 
   const allowLegacyOverview = Boolean(opts['allow-legacy-overview']);
   const allowLegacy3Maps = Boolean(opts['allow-legacy-3maps']);
@@ -1023,7 +1027,25 @@ function findBrowserBinary() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function waitForCdp(port, retries = 40) {
+async function resolveFreePort(preferredPort) {
+  const tryListen = (p) => new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(p, '127.0.0.1', () => {
+      const addr = srv.address();
+      const bound = typeof addr === 'object' && addr ? addr.port : p;
+      srv.close(() => resolve(bound));
+    });
+  });
+  try {
+    return await tryListen(preferredPort);
+  } catch {
+    return await tryListen(0);
+  }
+}
+
+async function waitForCdp(port, retries = 100) {
   for (let i = 0; i < retries; i++) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
@@ -1276,13 +1298,15 @@ async function cmdVerifyHtml(opts) {
   if (!fs.existsSync(htmlPath)) die(`HTML not found: ${htmlPath}`);
   const shotsDir = path.resolve(opts['shots-dir'] || path.join(path.dirname(htmlPath), 'screenshots'));
   fs.mkdirSync(shotsDir, { recursive: true });
-  const port = Number(opts.port || 9345);
+  const port = await resolveFreePort(Number(opts.port || 9345));
   const browserBin = findBrowserBinary();
   const profileDir = path.join(os.tmpdir(), `repo_mastery_cdp_profile_${port}_${process.pid}`);
   fs.rmSync(profileDir, { recursive: true, force: true });
 
   const browserArgs = [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--disable-background-networking', '--disable-component-update', '--disable-sync',
+    '--disable-extensions', '--no-proxy-server',
     `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--window-size=1440,920',
   ];
   if (process.platform === 'linux') browserArgs.push('--no-sandbox', '--disable-dev-shm-usage');
@@ -1302,9 +1326,21 @@ async function cmdVerifyHtml(opts) {
 
     const fileUrl = 'file:///' + htmlPath.replace(/\\/g, '/');
     await cdp.send('Page.navigate', { url: fileUrl });
-    await sleep(750);
+    await sleep(450);
+    for (let i = 0; i < 40; i++) {
+      try {
+        if (await cdp.eval(`typeof DATA !== 'undefined' && Boolean(document.querySelector('#dfBlueprintSvg'))`)) break;
+      } catch {}
+      await sleep(150);
+    }
     await cdp.eval('localStorage.clear(); location.reload();');
-    await sleep(750);
+    await sleep(550);
+    for (let i = 0; i < 40; i++) {
+      try {
+        if (await cdp.eval(`typeof DATA !== 'undefined' && Boolean(document.querySelector('#dfBlueprintSvg g.arch-node'))`)) break;
+      } catch {}
+      await sleep(150);
+    }
     await cdp.eval(INSPECT_SVG_JS);
 
     const checkSvg = async (sel, label) => {
@@ -1954,6 +1990,338 @@ async function cmdVerifyHtml(opts) {
 }
 
 // =========================================================================
+// SUBCOMMAND 8: build-tour (3-Column Interactive Live Tour HTML)
+// =========================================================================
+function validateTourSchema(tour, repoRoot) {
+  const errors = [];
+  if (!tour || typeof tour !== 'object') die('tour.json must be a JSON object');
+  for (const k of ['meta', 'leftPanel', 'identities', 'initialItems', 'lanes', 'backend', 'infra', 'flows', 'notes']) {
+    if (!tour[k]) errors.push(`tour.json missing required top-level key: "${k}"`);
+  }
+  if (errors.length) return { errors, stats: {} };
+
+  const VALID_MODES = new Set(['chat', 'console', 'cli']);
+  const mode = String(tour.leftPanel?.mode || 'chat');
+  if (!VALID_MODES.has(mode)) {
+    errors.push(`leftPanel.mode "${mode}" invalid (allowed: chat | console | cli)`);
+  }
+  if (!Array.isArray(tour.identities) || !tour.identities.length) errors.push('identities[] must have >= 1 entry');
+  if (!Array.isArray(tour.initialItems) || !tour.initialItems.length) errors.push('initialItems[] must have >= 1 entry');
+
+  const layers = tour.backend?.layers || [];
+  const subgrid = tour.backend?.subgrid || [];
+  const infraCards = tour.infra?.cards || [];
+  if (!Array.isArray(layers) || layers.length < 2) errors.push('backend.layers[] must contain >= 2 layers');
+  if (!Array.isArray(infraCards) || infraCards.length < 1) errors.push('infra.cards[] must contain >= 1 infrastructure card');
+
+  const beIds = new Set();
+  const subIds = new Set();
+  const infIds = new Set();
+  let sourceChecked = 0;
+
+  const checkSource = (card, group) => {
+    if (card?.sourcePath) {
+      sourceChecked++;
+      if (repoRoot) {
+        const full = path.join(repoRoot, card.sourcePath);
+        if (!fs.existsSync(full)) {
+          errors.push(`${group} "${card.id}" sourcePath "${card.sourcePath}" does not exist in --repo "${repoRoot}"`);
+        }
+      }
+    }
+  };
+
+  for (const ly of layers) {
+    if (!isNonEmptyStr(ly?.id) || !isNonEmptyStr(ly?.title)) errors.push(`backend layer missing id/title: ${JSON.stringify(ly)}`);
+    else if (beIds.has(ly.id)) errors.push(`duplicate backend id: ${ly.id}`);
+    else beIds.add(ly.id);
+    checkSource(ly, 'backend.layer');
+  }
+  for (const sg of subgrid) {
+    if (!isNonEmptyStr(sg?.id) || !isNonEmptyStr(sg?.title)) errors.push(`backend subgrid missing id/title: ${JSON.stringify(sg)}`);
+    else if (beIds.has(sg.id)) errors.push(`duplicate backend/subgrid id: ${sg.id}`);
+    else { beIds.add(sg.id); subIds.add(sg.id); }
+    checkSource(sg, 'backend.subgrid');
+  }
+  for (const ic of infraCards) {
+    if (!isNonEmptyStr(ic?.id) || !isNonEmptyStr(ic?.title)) errors.push(`infra card missing id/title: ${JSON.stringify(ic)}`);
+    else if (infIds.has(ic.id)) errors.push(`duplicate infra id: ${ic.id}`);
+    else infIds.add(ic.id);
+    checkSource(ic, 'infra.card');
+  }
+
+  const VALID_LANES = new Set(['forward', 'backward', 'http', 'sse']);
+  const checkFlow = (name, steps, minLen = 0) => {
+    if (!Array.isArray(steps)) {
+      if (minLen > 0) errors.push(`flows.${name} must be an array with >= ${minLen} step(s)`);
+      return 0;
+    }
+    if (steps.length < minLen) errors.push(`flows.${name} has ${steps.length} step(s); requires >= ${minLen}`);
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      const tag = `flows.${name}[${i}]`;
+      for (const bid of (s?.be || [])) {
+        if (!beIds.has(bid)) errors.push(`${tag} references unknown backend id "${bid}"`);
+      }
+      for (const iid of (s?.inf || [])) {
+        if (!infIds.has(iid)) errors.push(`${tag} references unknown infra id "${iid}"`);
+      }
+      if (s?.lane !== undefined && s?.lane !== null && !VALID_LANES.has(s.lane)) {
+        errors.push(`${tag} has invalid lane "${s.lane}" (allowed: forward | backward | http | sse | null)`);
+      }
+      if (s?.subStatus) {
+        for (const sid of Object.keys(s.subStatus)) {
+          if (!subIds.has(sid)) errors.push(`${tag} subStatus references unknown subgrid id "${sid}"`);
+        }
+      }
+      for (const act of (s?.ui || [])) {
+        if (act?.type === 'setSubStatus' && !subIds.has(act.id)) {
+          errors.push(`${tag} ui.setSubStatus references unknown subgrid id "${act.id}"`);
+        }
+        if (act?.subStatusAfter?.id && !subIds.has(act.subStatusAfter.id)) {
+          errors.push(`${tag} ui.subStatusAfter references unknown subgrid id "${act.subStatusAfter.id}"`);
+        }
+      }
+    }
+    return steps.length;
+  };
+
+  let totalSteps = 0;
+  totalSteps += checkFlow('onIdentity', tour.flows.onIdentity, 1);
+  totalSteps += checkFlow('onCreate', tour.flows.onCreate, 1);
+  totalSteps += checkFlow('onOpen', tour.flows.onOpen, 0);
+  totalSteps += checkFlow('onDelete', tour.flows.onDelete, 0);
+  totalSteps += checkFlow('onRun', tour.flows.onRun, 3);
+  const resumeSteps = checkFlow('onResume', tour.flows.onResume, 0);
+  totalSteps += resumeSteps;
+
+  if (!Array.isArray(tour.notes?.actionTable) || tour.notes.actionTable.length < 2) {
+    errors.push('notes.actionTable[] must have >= 2 rows');
+  }
+  if (!Array.isArray(tour.notes?.designBullets) || tour.notes.designBullets.length < 2) {
+    errors.push('notes.designBullets[] must have >= 2 items');
+  }
+
+  return {
+    errors,
+    stats: {
+      mode,
+      identities: tour.identities.length,
+      layers: layers.length,
+      subgrid: subgrid.length,
+      infra: infraCards.length,
+      totalSteps,
+      resumeSteps,
+      sourceChecked,
+    },
+  };
+}
+
+function cmdBuildTour(opts) {
+  const repoRoot = opts.repo ? path.resolve(opts.repo) : null;
+  const tour = readJson(path.resolve(opts.tour || die('Missing --tour')));
+  const outputHtml = path.resolve(opts.output || die('Missing --output'));
+
+  if (fs.existsSync(outputHtml) && !opts.force) {
+    die(`Refusing to overwrite existing tour HTML "${outputHtml}" (version preservation rule!). Use a new versioned filename or pass --force.`);
+  }
+
+  if (opts['mastery-href']) {
+    tour.meta = { ...(tour.meta || {}), masteryHref: opts['mastery-href'] };
+  }
+
+  const res = validateTourSchema(tour, repoRoot);
+  if (res.errors.length > 0) {
+    res.errors.slice(0, 25).forEach((e) => console.error('  TOUR ERR:', e));
+    die(`Build-tour blocked: ${res.errors.length} tour.json validation error(s).`);
+  }
+
+  const html = renderLiveTourHtml(tour);
+  fs.mkdirSync(path.dirname(outputHtml), { recursive: true });
+  fs.writeFileSync(outputHtml, html, 'utf8');
+  console.log(`Generated Live Tour: ${outputHtml} (${Buffer.byteLength(html, 'utf8')} bytes)`);
+  console.log(
+    `Summary: Skin=${res.stats.mode} | Identities=${res.stats.identities} | Backend=${res.stats.layers} layers/${res.stats.subgrid} sub-nodes | Infra=${res.stats.infra} cards | Steps=${res.stats.totalSteps} (resume=${res.stats.resumeSteps}) | VerifiedSources=${res.stats.sourceChecked}`
+  );
+}
+
+// =========================================================================
+// SUBCOMMAND 9: verify-tour (Headless Edge/Chrome CDP Verification)
+// =========================================================================
+async function cmdVerifyTour(opts) {
+  const htmlPath = path.resolve(opts.html || die('Missing --html'));
+  if (!fs.existsSync(htmlPath)) die(`Tour HTML not found: ${htmlPath}`);
+  const shotsDir = opts['shots-dir'] ? path.resolve(opts['shots-dir']) : null;
+  if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
+  const port = await resolveFreePort(Number(opts.port || 9376));
+  const browserBin = findBrowserBinary();
+  const profileDir = path.join(os.tmpdir(), `repo_mastery_tour_cdp_${port}_${process.pid}`);
+  fs.rmSync(profileDir, { recursive: true, force: true });
+
+  const browserArgs = [
+    '--headless=new',
+    `--remote-debugging-port=${port}`,
+    '--window-size=1360,1000',
+    '--disable-gpu',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-sync',
+    '--disable-extensions',
+    '--no-proxy-server',
+    `--user-data-dir=${profileDir}`,
+  ];
+  if (process.platform === 'linux') browserArgs.push('--no-sandbox', '--disable-dev-shm-usage');
+  browserArgs.push('about:blank');
+
+  const proc = spawn(browserBin, browserArgs, { stdio: 'ignore' });
+
+  let cdp;
+  const issues = [];
+  const shots = [];
+  const checks = { total: 0, passed: 0 };
+  const recordCheck = (ok, msg) => {
+    checks.total++;
+    if (ok) checks.passed++;
+    else issues.push(msg);
+  };
+  const saveShot = async (name) => {
+    if (!shotsDir) return;
+    const p = path.join(shotsDir, name);
+    await cdp.shot(p);
+    shots.push(name);
+  };
+
+  try {
+    const target = await waitForCdp(port);
+    cdp = new CdpClient(target.webSocketDebuggerUrl);
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 1000, deviceScaleFactor: 1, mobile: false });
+
+    const fileUrl = pathToFileURL(htmlPath).href;
+    await cdp.send('Page.navigate', { url: fileUrl });
+    await sleep(450);
+    for (let i = 0; i < 40; i++) {
+      try {
+        if (await cdp.eval(`typeof TOUR !== 'undefined' && document.querySelectorAll('.be-panel').length >= 2 && document.querySelectorAll('.infcard').length >= 1`)) break;
+      } catch {}
+      await sleep(150);
+    }
+
+    // Check 1: 3-column stage + zero horizontal overflow
+    const layoutRes = await cdp.eval(`(() => {
+      const fe = document.querySelector('.col-fe');
+      const be = document.querySelector('.col-be');
+      const inf = document.querySelector('.col-inf');
+      const layers = document.querySelectorAll('.be-panel').length;
+      const cards = document.querySelectorAll('.infcard').length;
+      const overflow = document.documentElement.scrollWidth > window.innerWidth + 2;
+      return { ok: Boolean(fe && be && inf && layers >= 2 && cards >= 1 && !overflow), layers, cards, overflow };
+    })()`);
+    recordCheck(layoutRes.ok, `Tour 3-column layout/overflow check failed: ${JSON.stringify(layoutRes)}`);
+    await saveShot('tour_01_light_idle.png');
+
+    // Speed up to 2x for fast deterministic CDP walkthrough
+    await cdp.eval(`document.getElementById('btnSpeed').click(); document.getElementById('btnSpeed').click();`);
+
+    // Check 2: Select identity -> uidBadge & permLine show + log grows
+    const idRes = await cdp.eval(`(async () => {
+      const sel = document.getElementById('userSel');
+      const opt = [...sel.options].find(o => o.value);
+      if (!opt) return { ok: false, reason: 'no identity option' };
+      sel.value = opt.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 1200));
+      const uidOn = document.getElementById('uidBadge')?.classList.contains('show');
+      const permOn = document.getElementById('permLine')?.classList.contains('show');
+      const logLines = document.getElementById('log')?.children.length || 0;
+      return { ok: Boolean(uidOn && permOn && logLines >= 2), uidOn, permOn, logLines };
+    })()`);
+    recordCheck(idRes.ok, `Tour identity selection check failed: ${JSON.stringify(idRes)}`);
+
+    // Check 3: Create new item + trigger run -> stage playing + backend/lane/msgs active
+    const runRes = await cdp.eval(`(async () => {
+      document.getElementById('btnNewItem')?.click();
+      await new Promise(r => setTimeout(r, 1200));
+      document.getElementById('btnSend')?.click();
+      await new Promise(r => setTimeout(r, 900));
+      const playing = document.getElementById('stage')?.classList.contains('playing');
+      const hlCount = document.querySelectorAll('.be-panel.hl, .infcard.hl').length;
+      const msgCount = document.querySelectorAll('#msgs .msg, #msgs .wait').length;
+      return { ok: Boolean(playing && hlCount >= 1 && msgCount >= 1), playing, hlCount, msgCount };
+    })()`);
+    recordCheck(runRes.ok, `Tour create+run active state check failed: ${JSON.stringify(runRes)}`);
+    await saveShot('tour_02_light_running.png');
+
+    // Check 4: Mid-flight Stop -> Resume flow (if onResume configured)
+    const stopResumeRes = await cdp.eval(`(async () => {
+      const hasResume = Array.isArray(TOUR.flows?.onResume) && TOUR.flows.onResume.length > 0;
+      const sendBtn = document.getElementById('btnSend');
+      if (sendBtn && !sendBtn.classList.contains('stop')) {
+        sendBtn.click(); // Ensure mid-flight if prior screenshot outlasted 2x run
+        await new Promise(r => setTimeout(r, 450));
+      }
+      sendBtn?.click(); // Stop!
+      await new Promise(r => setTimeout(r, 180));
+      const sysCount = document.querySelectorAll('#msgs .msg.sys').length;
+      const resBtn = document.getElementById('btnResume');
+      const resVisible = resBtn && getComputedStyle(resBtn).display !== 'none';
+      if (!hasResume) return { ok: sysCount >= 1, hasResume, sysCount };
+      if (!resVisible) return { ok: false, reason: 'resume button did not appear after stop', sysCount };
+      resBtn.click();
+      await new Promise(r => setTimeout(r, 1400));
+      const resumedPlaying = document.getElementById('stage')?.classList.contains('playing') || document.querySelectorAll('#msgs .msg').length >= 3;
+      return { ok: sysCount >= 1 && resVisible && resumedPlaying, hasResume, sysCount, resVisible, resumedPlaying };
+    })()`);
+    recordCheck(stopResumeRes.ok, `Tour stop->resume check failed: ${JSON.stringify(stopResumeRes)}`);
+    await saveShot('tour_03_light_stop_resume.png');
+
+    // Check 5: Click backend card -> sourcePeekBar shows real anchor + Step Mode toggle + Dark theme toggle
+    const peekAndThemeRes = await cdp.eval(`(async () => {
+      const firstCard = document.querySelector('.be-panel[data-card-id]');
+      firstCard?.click();
+      const peekOpen = document.getElementById('sourcePeekBar')?.classList.contains('show');
+      const peekSrc = document.getElementById('peekSource')?.textContent?.trim() || '';
+      document.getElementById('btnStepMode')?.click();
+      const stepOn = document.getElementById('btnStepMode')?.classList.contains('on');
+      document.getElementById('btnStepMode')?.click();
+      document.getElementById('btnTheme')?.click();
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return { ok: Boolean(peekOpen && peekSrc.length > 2 && stepOn && isDark), peekOpen, peekSrc, stepOn, isDark };
+    })()`);
+    recordCheck(peekAndThemeRes.ok, `Tour card-peek/stepMode/darkTheme check failed: ${JSON.stringify(peekAndThemeRes)}`);
+    await sleep(160);
+    await saveShot('tour_04_dark_complete.png');
+
+    const report = {
+      htmlPath,
+      checks: `${checks.passed}/${checks.total}`,
+      consoleErrors: cdp.consoleErrors,
+      issues,
+      screenshots: shots,
+    };
+    if (opts.output) {
+      const outPath = path.resolve(opts.output);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8');
+    }
+    console.log(`CDP Tour Verify complete: ConsoleErrors=${cdp.consoleErrors.length} Issues=${issues.length} Checks=${report.checks} Shots=${shots.length}`);
+    if (cdp.consoleErrors.length > 0 || issues.length > 0) {
+      cdp.consoleErrors.forEach((e) => console.error('  ERR:', e));
+      issues.forEach((x) => console.error('  ISSUE:', x));
+      process.exitCode = 1;
+    }
+  } finally {
+    if (cdp) cdp.close();
+    try { proc.kill(); } catch {}
+    await sleep(300);
+    try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {}
+  }
+}
+
+// =========================================================================
 // Main Dispatch
 // =========================================================================
 const { cmd, opts } = parseArgs(process.argv);
@@ -1964,7 +2332,9 @@ else if (cmd === 'verify-dossiers') cmdVerifyDossiers(opts);
 else if (cmd === 'verify-scenarios') await cmdVerifyScenarios(opts);
 else if (cmd === 'build') await cmdBuild(opts);
 else if (cmd === 'verify-html') await cmdVerifyHtml(opts);
+else if (cmd === 'build-tour') cmdBuildTour(opts);
+else if (cmd === 'verify-tour') await cmdVerifyTour(opts);
 else {
-  console.error('Usage: node repo_mastery_cli.mjs <scan|prepare-notes|verify-notes|verify-dossiers|verify-scenarios|build|verify-html> [--options]');
+  console.error('Usage: node repo_mastery_cli.mjs <scan|prepare-notes|verify-notes|verify-dossiers|verify-scenarios|build|verify-html|build-tour|verify-tour> [--options]');
   process.exit(1);
 }

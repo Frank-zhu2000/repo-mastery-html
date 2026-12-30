@@ -11,6 +11,8 @@ export function renderMasteryHtml(PAYLOAD) {
   const badgeText = commit ? `${version} · ${commit}` : version;
   const pageTitle = meta.title || `${projectName} 架构驱动 · 全链路源码学习系统 (${badgeText})`;
   const nav3Label = meta.workbenchNavLabel || `🗂️ 3. 目录与 ${Math.max(1, (PAYLOAD.workbenchModules?.length || 2) - 1)} 模块图谱`;
+  const liveTourHref = meta.liveTourHref ? String(meta.liveTourHref).replace(/"/g, '&quot;') : '';
+  const liveTourLabel = meta.liveTourLabel || '🎬 动态导览';
   const searchPlaceholder = meta.searchPlaceholder || `搜索 ${PAYLOAD.stations?.length || 0} 站全链路站点、${PAYLOAD.techArch?.components?.length || 0} 个架构组件、${PAYLOAD.businessFlow?.nodes?.length || 0} 个业务节点、高频考点或源码关键词 (Ctrl+K)...`;
 
   return `<!DOCTYPE html>
@@ -114,45 +116,45 @@ export function renderMasteryHtml(PAYLOAD) {
 
   /* Top Bar */
   .topbar {
-    height: 52px; padding: 0 16px; flex-shrink: 0; z-index: 40;
+    height: 52px; padding: 0 12px; flex-shrink: 0; z-index: 40;
     background: var(--bg-elev); border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
-  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
   .brand-logo {
     width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
     background: linear-gradient(135deg, #0ea5e9, #6366f1);
     display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px;
   }
-  .brand-title { font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .brand-title { font-weight: 800; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .brand-badge {
-    font-size: 10.5px; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+    font-size: 10px; padding: 2px 6px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
     background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-ring);
     font-family: ui-monospace, Consolas, monospace;
   }
 
   .nav-tabs {
-    display: flex; align-items: center; gap: 3px;
+    display: flex; align-items: center; gap: 2px; flex-shrink: 0;
     background: var(--bg); padding: 3px; border-radius: 9px; border: 1px solid var(--border);
   }
   .nav-tab {
     border: none; background: transparent; color: var(--text-muted);
-    padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
     white-space: nowrap; transition: all 0.15s;
   }
   .nav-tab:hover { color: var(--text); background: var(--bg-hover); }
   .nav-tab.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(56,189,248,0.28); }
 
-  .top-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .rank-pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
-    border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+    border-radius: 999px; font-size: 11px; font-weight: 700;
     background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(52,211,153,0.35);
     white-space: nowrap; cursor: pointer;
   }
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 5px 9px; border-radius: 7px; font-size: 11.8px; font-weight: 600;
     background: var(--bg-panel); color: var(--text); border: 1px solid var(--border);
     cursor: pointer; transition: all 0.14s; white-space: nowrap;
   }
@@ -1113,6 +1115,7 @@ export function renderMasteryHtml(PAYLOAD) {
     </nav>
 
     <div class="top-right">
+      ${liveTourHref ? `<a class="btn primary" id="btnLiveTourLink" href="${liveTourHref}" style="text-decoration:none" title="打开配套 3 列交互式动态导览沙盘">${liveTourLabel}</a>` : ''}
       <span class="rank-pill" id="rankPill" title="查看全链路通关进度">已通关 0 / ${PAYLOAD.stations?.length || 0} 站</span>
       <button class="btn" id="btnSearch" title="全局搜索 (Ctrl+K)">🔍 搜索</button>
       <button class="btn" id="btnTheme" title="切换深浅色主题">☀ 浅色</button>
@@ -5530,9 +5533,40 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Deep-link hash routing (#station=<id>, #wb=<modId>[:<nodeId>], #map=<mode>[:<id>], #interview)
+function applyInitialHash() {
+  const raw = String(window.location.hash || '').replace(/^#/, '').trim();
+  if (!raw) return false;
+  if (raw.startsWith('station=')) {
+    const sid = decodeURIComponent(raw.slice(8));
+    if (DATA.stations.some(s => s.id === sid)) { openStation(sid); return true; }
+  } else if (raw.startsWith('wb=')) {
+    const [modId, nodeId] = decodeURIComponent(raw.slice(3)).split(':');
+    if (WB_MODULES.some(m => m.id === modId)) { openWorkbenchAt(modId, nodeId || undefined); return true; }
+  } else if (raw.startsWith('map=')) {
+    const [mode, nid] = decodeURIComponent(raw.slice(4)).split(':');
+    if (['dataflow', 'techarch', 'businessflow', 'layeredarch'].includes(mode)) {
+      ui.blueprintMode = mode;
+      if (nid) {
+        if (mode === 'dataflow') ui.selectedDfStationId = nid;
+        else if (mode === 'techarch') ui.selectedTechCompId = nid;
+        else if (mode === 'businessflow') ui.selectedBizNodeId = nid;
+        else if (mode === 'layeredarch') ui.selectedLayeredNodeId = nid;
+      }
+      setView('overview');
+      return true;
+    }
+  } else if (raw === 'interview') {
+    setView('interview');
+    return true;
+  }
+  return false;
+}
+window.addEventListener('hashchange', () => { applyInitialHash(); });
+
 // Init
 updateRankPill();
-setView('overview');
+if (!applyInitialHash()) setView('overview');
 </script>
 </body>
 </html>

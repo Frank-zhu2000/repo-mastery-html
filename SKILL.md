@@ -18,9 +18,15 @@ description: >-
   This Code Exists" pedagogy, concrete Input/Transform/Output contracts, 100% per-line
   Chinese source annotations, Chinese directory tree with module drill-down diagrams,
   interview exam, global search, dark/light themes, and 25-check / 13-shot Headless CDP
-  0-overflow verification. Use when the user
-  asks to create an interactive HTML learning guide, zero-to-mastery tutorial, or
-  code-linked architecture workbench for any GitHub repo or codebase.
+  0-overflow verification; PLUS an optional companion 3-column Interactive Live Tour HTML
+  (`<slug>-live-tour-v1.html`, built via `build-tour` & verified via `verify-tour`) featuring
+  a playable Left Client simulator (3 data-driven skins: `chat` / `console` / `cli`, role
+  selector, session CRUD, streaming typewriter + tool chips, mid-flight Stop & Checkpoint
+  Resume) synced with glowing HTTP/SSE particle lanes, Middle Backend layers & live sub-module
+  status badges, Right pastel Infrastructure cards, dark Event Console, click-to-inspect real
+  source paths, and 1-click hash deep-links into the Mastery HTML. Use when the user asks to
+  create an interactive HTML learning guide, live project tour simulator, zero-to-mastery
+  tutorial, or code-linked architecture workbench for any GitHub repo or codebase.
 ---
 
 # Repo Mastery HTML — 开源项目 0 基础到精通交互式学习系统生成器
@@ -38,10 +44,11 @@ description: >-
 - 并行 `dossier_author` 4 路子代理视角编写规范（中大型仓库推荐）：[references/dossier_author_prompt.md](./references/dossier_author_prompt.md)
 - 零跳过 `scenario_author` 跨视图场景编写规范（`scenarios.mjs` 链式模板 + 4 项硬门禁）：[references/scenario_author_prompt.md](./references/scenario_author_prompt.md)
 - 并行 `code_annotator` 子代理逐行中文注释规范：[references/annotator_prompt.md](./references/annotator_prompt.md)
-- 最小可运行示例：`examples/minimal_curriculum.example.json`
+- **配套 3 列交互式动态导览 HTML 规范**：[references/tour_schema_spec.md](./references/tour_schema_spec.md) 与 [references/tour_author_prompt.md](./references/tour_author_prompt.md)（3 套左列沙盘皮肤 `chat` / `console` / `cli` + 停止/断点续跑 + 源码锚点与双 HTML 互跳）
+- 最小可运行示例：`examples/minimal_curriculum.example.json` 与 `examples/minimal_tour.example.json`
 
 ## Utility CLI (`scripts/repo_mastery_cli.mjs`)
-所有构建、拆包、校验与 CDP 自动化测试均由统一 7 命令 CLI 执行（默认文件输出，stdout 仅输出精简状态，避免撑爆上下文）：
+所有构建、拆包、校验与 CDP 自动化测试均由统一 9 命令 CLI 执行（默认文件输出，stdout 仅输出精简状态，避免撑爆上下文）：
 
 ```bash
 # Relative to this skill directory (e.g. <SKILL_DIR>/scripts/repo_mastery_cli.mjs)
@@ -64,11 +71,17 @@ node "$CLI" prepare-notes --repo "<repoPath>" --curriculum "<outDir>/curriculum.
 # 5. 合并并严格校验 100% 非空源码行中文备注覆盖（MISSING=0 方可通过）
 node "$CLI" verify-notes --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --annotations-dir "<outDir>/annotations" --output "<outDir>/notes_report.json"
 
-# 6. 编译生成单文件离线 HTML（内置防覆盖保护；支持 --dossiers-dir 与 --scenarios-file，默认强制 4 项场景/往返硬门禁；兼容旧版可传 --allow-legacy-3maps / --allow-legacy-overview / --allow-legacy-scenarios）
-node "$CLI" build --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --dossiers-dir "<outDir>/dossiers" --scenarios-file "<outDir>/scenarios.mjs" --annotations-dir "<outDir>/annotations" --output "<outDir>/<slug>-mastery-v1.html"
+# 6. 编译生成单文件离线源码精读 HTML（内置防覆盖保护；支持 --dossiers-dir、--scenarios-file 与 --live-tour-href 互跳入口；兼容旧版可传 --allow-legacy-*）
+node "$CLI" build --repo "<repoPath>" --curriculum "<outDir>/curriculum.json" --dossiers-dir "<outDir>/dossiers" --scenarios-file "<outDir>/scenarios.mjs" --live-tour-href "./<slug>-live-tour-v1.html" --annotations-dir "<outDir>/annotations" --output "<outDir>/<slug>-mastery-v1.html"
 
 # 7. Headless Edge/Chrome CDP 全量校验 + 13 张深浅色截图采集（含双向往返连线、100% 字面承接校验、跨视图子模块自动钻入演示、右侧全景目录联动与 View 2 粘滞目录双页签断言）
 node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<outDir>/screenshots" --port 9345 --output "<outDir>/cdp_report.json"
+
+# 8. 编译配套「3 列交互式项目流程动态导览 HTML」（可伴生互跳，也可独立使用；强制校验每张卡片 sourcePath 在 --repo 中真实存在及流程引用合法）
+node "$CLI" build-tour --repo "<repoPath>" --tour "<outDir>/tour.json" --mastery-href "./<slug>-mastery-v1.html" --output "<outDir>/<slug>-live-tour-v1.html"
+
+# 9. Headless Edge/Chrome CDP 动态导览交互校验 + 4 张截图采集（选身份→新建→流式运行→中途停止/续跑→点击看源码锚点→深浅色）
+node "$CLI" verify-tour --html "<outDir>/<slug>-live-tour-v1.html" --shots-dir "<outDir>/tour_shots" --port 9376 --output "<outDir>/tour_cdp_report.json"
 ```
 
 ---
@@ -148,6 +161,12 @@ node "$CLI" verify-html --html "<outDir>/<slug>-mastery-v1.html" --shots-dir "<o
    - 断言 View 1 & View 2 & View 3 全部交互与视觉契约（**25/25**）：图一 `单击看详解` 与上下游连线高亮、四图二次单击防误跳、四图执行模式/顺序标号 + 双向往返返回轨 `↩` + 右上角 `▶ 按序演示` 与全局常驻 `🎬 场景演示` 坞（校验 100% 字面 `outPayload === next.inPayload` 承接、逐行 Diff 高亮、以及遇到 `drillTarget` 自动钻入 View 3 子流程图 + 逐行中文源码并一键切回 View 1 全景）、View 2 左侧 `📄 本站源码 ↔ 🗂️ 全景目录` 双页签与点击右侧微流转/地铁站时保持目录页签粘滞跳转、双形态导读与 `#dossierModal` 全屏弹层、`←/→/Esc` 键盘漫游、`Ctrl+K` 检索图二与图四直达
    - 断言所有站点的 `STEP 1` 痛点卡、`STEP 3` 完整 I/O 数据契约、100% 逐行中文备注、图三全部业务节点跳转、`dir_tree` 以外所有工作台模块逐行备注与浅色主题均正常
 2. **强制视觉目检**：使用 `read_file` 逐张查看 `screenshots/` 下生成的 **13 张 PNG 截图**（含 **`shot_10_dark_layeredarch`**、**`shot_11_dark_station_dirtree`**、**`shot_12_dark_scenario_stage`**、**`shot_13_dark_scenario_drilldown`**）。若发现任何边标签拥挤、卡片重叠、对比度异常或文本截断，必须修正后重跑 `build` + `verify-html` 直至视觉无瑕！
+
+### Phase 7 (Companion Deliverable): 生成配套「3 列交互式动态导览 HTML」(`build-tour` + `verify-tour`)
+当用户需要直观「上手玩一遍系统前后端联动」（默认伴生产出，或单独请求动态导览时可直接跳过 Phase 3–6 独立产出）：
+1. 按 [references/tour_schema_spec.md](./references/tour_schema_spec.md) 与 [references/tour_author_prompt.md](./references/tour_author_prompt.md) 根据项目原型选择左列皮肤（`chat` / `console` / `cli`），编写 `<outDir>/tour.json`（每张中列/右列卡片均绑定仓库内真实存在的 `sourcePath` 与可选 `masteryHash` 深链接如 `#station=q2` / `#wb=rag:qa_pipe`）。
+2. 运行 `build-tour --repo <repoPath> --tour <outDir>/tour.json --mastery-href "./<slug>-mastery-v1.html" --output <outDir>/<slug>-live-tour-v1.html`（若已同步生成 `mastery.html`，在 `build` 时传入 `--live-tour-href "./<slug>-live-tour-v1.html"` 实现双 HTML 顶部一键互跳）。
+3. 运行 `verify-tour` 断言 `ConsoleErrors === 0`、`Checks === 5/5`（0 横向溢出 + 选身份/权限条 + 新建并运行高亮 + 中途停止/断点续跑 + 点击卡片看源码锚点与深浅色切换），并用 `read_file` 目检全部 **4 张截图**（`tour_01_light_idle` .. `tour_04_dark_complete`）。
 
 ---
 

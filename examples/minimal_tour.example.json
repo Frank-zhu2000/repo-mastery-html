@@ -1,0 +1,185 @@
+{
+  "meta": {
+    "projectName": "DemoService",
+    "title": "DemoService 动态导览：客户端 ↔ 核心引擎 ↔ 存储底座",
+    "subtitle": "左边可手动点选身份、新建会话、提问并中途停止续跑，或点「▶ 自动演示一遍」——每一步实时点亮中间引擎与右侧存储。",
+    "masteryHref": "./demo-v7.html",
+    "masteryLabel": "📖 打开源码精读",
+    "ctlHint": "演示身份：<b>管理员</b>（全空间）/ <b>访客</b>（只读空间）"
+  },
+  "leftPanel": {
+    "mode": "chat",
+    "columnTitle": "🖥 客户端（浏览器）",
+    "appTitle": "⚡ DemoService 助手",
+    "identityPlaceholder": "选择身份…",
+    "identityHeaderName": "X-Tenant-ID",
+    "identityWarnLog": "[提示] 先选租户身份：缺少 X-Tenant-ID 将返回 400",
+    "requireIdentity": true,
+    "newItemLabel": "＋ 新建会话",
+    "itemKindLabel": "会话",
+    "newItemDefaultTitle": "新对话",
+    "newItemWelcome": "新会话已建立，输入查询词回车即可发起",
+    "welcomeLines": ["① 右上角选租户身份", "② 左侧新建或点开会话", "③ 输入问题点发送，可随时停止再续跑"],
+    "inputPlaceholder": "输入查询问题，回车发送…",
+    "sampleInput": "查询退货政策与幂等落库状态",
+    "sendLabel": "发送",
+    "stopLabel": "■ 停止",
+    "resumeLabel": "↻ 继续执行",
+    "waitText": "正在处理",
+    "autoDemoIdentityId": "tenant_demo",
+    "autoDemoCreateItem": true,
+    "readyLog": "[就绪] DemoService 网关已启动（支持 Redis/Memory 双流驱动与联合唯一落库）"
+  },
+  "identities": [
+    {
+      "id": "tenant_demo",
+      "name": "租户 Demo",
+      "role": "tenant_admin",
+      "scope": "tenant_demo 命名空间",
+      "permText": "当前租户 tenant_demo · 角色 tenant_admin · 唯一索引按 tenant_id 隔离"
+    },
+    {
+      "id": "tenant_guest",
+      "name": "只读访客",
+      "role": "viewer",
+      "scope": "只读查询权限",
+      "permText": "当前租户 tenant_guest · 角色 viewer · 仅允许只读检索"
+    }
+  ],
+  "initialItems": [
+    { "id": 101, "title": "退货政策查询", "time": "活跃", "history": "历史回执：db_id=1024，stream_key=stream:tenant_demo:req_001。" }
+  ],
+  "lanes": {
+    "forwardLabel": "HTTP 请求 ▶",
+    "backwardLabel": "◀ SSE 事件流",
+    "infraLinks": ["流写入 ↘", "幂等落库 ↘"]
+  },
+  "backend": {
+    "columnTitle": "⚙ 后端 · 网关与核心工厂",
+    "layers": [
+      {
+        "id": "be-gw",
+        "title": "接入网关 · HandleChat",
+        "desc": "提取 <b>X-Tenant-ID</b> 与 RequestID · 拒绝缺失租户的非法请求",
+        "tag": "第 1-1 站",
+        "sourcePath": "src/gateway.go",
+        "sourceAnchor": "src/gateway.go:L9-L20",
+        "masteryHash": "#station=s1"
+      },
+      {
+        "id": "be-factory",
+        "title": "流管理器工厂 · NewStreamManager",
+        "desc": "按配置装配 <b>Redis / Memory</b> 实现 · 隔离多副本与单机差异",
+        "tag": "第 1-2 站",
+        "sourcePath": "src/factory.go",
+        "sourceAnchor": "src/factory.go:L12-L25",
+        "masteryHash": "#station=s2"
+      },
+      {
+        "id": "be-persist",
+        "title": "状态落库与交付",
+        "desc": "联合唯一索引防并发重名 · 回写最终流帧与落库回执",
+        "tag": "第 1-3 站",
+        "sourcePath": "migrations/001.sql",
+        "sourceAnchor": "migrations/001.sql:L1-L18",
+        "masteryHash": "#station=s3"
+      }
+    ],
+    "subgridAfterLayerId": "be-factory",
+    "subgrid": [
+      {
+        "id": "sub-redis",
+        "title": "RedisStream",
+        "desc": "多副本断线续流",
+        "tone": "emerald",
+        "initialStatus": "idle",
+        "sourcePath": "src/factory.go",
+        "sourceAnchor": "src/factory.go:L9-L10",
+        "masteryHash": "#wb=m_core:n1"
+      },
+      {
+        "id": "sub-mem",
+        "title": "MemoryStream",
+        "desc": "单机安全兜底",
+        "tone": "blue",
+        "initialStatus": "idle",
+        "sourcePath": "src/factory.go",
+        "sourceAnchor": "src/factory.go:L11-L12",
+        "masteryHash": "#wb=m_core:n1"
+      }
+    ]
+  },
+  "infra": {
+    "columnTitle": "🗄 外部基础设施",
+    "cards": [
+      {
+        "id": "st-stream",
+        "title": "Redis Stream",
+        "desc": "事件帧缓存 · 断线续播",
+        "tone": "pink",
+        "sourcePath": "src/factory.go",
+        "sourceAnchor": "src/factory.go:L15-L18",
+        "masteryHash": "#station=s2"
+      },
+      {
+        "id": "st-db",
+        "title": "SQL 数据库",
+        "desc": "items 表 · UNIQUE(tenant_id, item_name)",
+        "tone": "indigo",
+        "sourcePath": "migrations/001.sql",
+        "sourceAnchor": "migrations/001.sql:L1-L18",
+        "masteryHash": "#station=s3"
+      }
+    ]
+  },
+  "flows": {
+    "onIdentity": [
+      { "dur": 500, "be": ["be-gw"], "inf": [], "lane": "forward", "ui": [{ "type": "showIdentityBadge" }], "log": "[前端] 切换身份 {{userName}} → 请求头绑定 X-Tenant-ID={{userId}}" },
+      { "dur": 600, "be": ["be-gw"], "inf": ["st-db"], "lane": null, "ui": [{ "type": "showPermLine" }], "log": "[网关] 校验租户 {{userId}} 角色={{userRole}}（{{userScope}}）" }
+    ],
+    "onCreate": [
+      { "dur": 500, "be": ["be-gw"], "inf": ["st-db"], "lane": "forward", "ui": [{ "type": "createItemReady" }], "log": "[会话] 创建会话 {{itemId}} 成功" }
+    ],
+    "onOpen": [
+      { "dur": 500, "be": ["be-gw"], "inf": ["st-db"], "lane": "forward", "ui": [{ "type": "openItemHistory" }], "log": "[会话] 加载会话 {{itemId}} 历史记录" }
+    ],
+    "onDelete": [
+      { "dur": 500, "be": ["be-gw"], "inf": ["st-db"], "lane": "forward", "ui": [{ "type": "removeItemDone" }], "log": "[会话] 已删除会话 {{itemId}}" }
+    ],
+    "onRun": [
+      { "dur": 650, "be": ["be-gw"], "inf": [], "lane": "forward", "ui": [{ "type": "userBubble", "text": "{{input}}" }, { "type": "showWait" }], "log": "[网关] GET /chat?q={{inputShort}} (X-Tenant-ID={{userId}}) → 构造 ChatContext" },
+      { "dur": 900, "be": ["be-factory", "sub-redis"], "inf": ["st-stream"], "lane": "backward", "subStatus": { "sub-redis": "running" }, "ui": [{ "type": "hideWait" }, { "type": "newAiBubble" }, { "type": "typeThinking", "text": "装配 RedisStreamManager 驱动并校验租户上下文…", "speed": 14 }], "log": "[工厂] NewStreamManager(\"redis\") → 装配 RedisStreamManager 并写入事件帧" },
+      { "dur": 1000, "be": ["be-persist", "sub-redis"], "inf": ["st-db"], "lane": "backward", "ui": [{ "type": "toolChip", "name": "PersistItem", "arg": "(tenant={{userId}}, UNIQUE)" }, { "type": "toolResult", "name": "PersistItem", "text": "UNIQUE(tenant_id, item_name) 幂等落库成功 → db_id=1024", "delay": 350, "subStatusAfter": { "id": "sub-redis", "status": "completed" } }], "log": "[存储] SQL 联合唯一索引防并发重名写 → 返回 db_id=1024" },
+      { "dur": 900, "be": ["be-persist"], "inf": ["st-stream", "st-db"], "lane": "backward", "ui": [{ "type": "typeText", "text": "已完成处理：stream:tenant_demo:req_generated 落库成功（db_id=1024）。", "speed": 14 }, { "type": "attachment", "name": "result_1024.json" }, { "type": "updateItemTitle", "title": "{{inputShort}}", "time": "刚刚 ✓", "onlyIfDefault": true }, { "type": "finishRun" }], "log": "[SSE →] event: done · 全链路闭环完成", "c": "ev-ok" }
+    ],
+    "onStop": {
+      "sysText": "⏹ 已中断执行（流游标已保留在 Redis Stream）",
+      "interruptedBadge": "interrupted",
+      "enableResume": true,
+      "log": "[前端] 触发停止 → 保留 stream_key 游标，可点击「继续执行」断点续播"
+    },
+    "onResume": [
+      { "dur": 700, "be": ["be-factory", "sub-redis"], "inf": ["st-stream"], "lane": "forward", "subStatus": { "sub-redis": "running" }, "ui": [{ "type": "sysNotice", "text": "▶ 从 Redis Stream 游标断点续播" }], "log": "[续流] 按 stream_key 游标继续消费剩余事件帧" },
+      { "dur": 900, "be": ["be-persist", "sub-redis"], "inf": ["st-db"], "lane": "backward", "subStatus": { "sub-redis": "completed" }, "ui": [{ "type": "newAiBubble" }, { "type": "typeText", "text": "断点续播完成：已补齐剩余内容并确认落库 db_id=1024。", "speed": 14 }, { "type": "finishRun" }], "log": "[SSE →] 断点续播完成 · event: done", "c": "ev-ok" }
+    ]
+  },
+  "notes": {
+    "actionTitle": "动作 ↔ 接口 ↔ 存储",
+    "actionHeaders": ["左列动作", "接口 / 入口", "右边碰到"],
+    "actionTable": [
+      ["选租户", "HandleChat Header", "SQL 租户上下文"],
+      ["发起查询", "GET /chat", "Redis Stream + SQL DB"],
+      ["停止 / 续播", "ContinueStream", "Redis Stream 游标"]
+    ],
+    "designTitle": "核心架构设计要点",
+    "designBullets": [
+      "<b>接口倒置工厂</b>——业务编排只依赖 <code>StreamManager</code>，无缝切换集群 Redis 与单机 Memory。",
+      "<b>数据库原子幂等</b>——依靠 <code>UNIQUE(tenant_id, item_name)</code> 根治高并发竞态双写。"
+    ]
+  },
+  "bottomLinks": [
+    { "label": "第 1-1 站 · 网关入口", "href": "./demo-v7.html#station=s1" },
+    { "label": "第 1-2 站 · 流管理器工厂", "href": "./demo-v7.html#station=s2" },
+    { "label": "第 1-3 站 · 唯一约束落库", "href": "./demo-v7.html#station=s3" }
+  ]
+}

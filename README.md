@@ -28,7 +28,9 @@
 </p>
 
 <p>
-  <b>🎮 <a href="https://frank-zhu2000.github.io/repo-mastery-html/">在线体验 Demo</a></b>
+  <b>🎮 <a href="https://frank-zhu2000.github.io/repo-mastery-html/">在线体验源码精读 Demo</a></b>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <b>🕹️ <a href="https://frank-zhu2000.github.io/repo-mastery-html/live-tour.html">3 列动态导览沙盘 Demo</a></b>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#-效果演示">效果演示</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -116,6 +118,15 @@
     </td>
   </tr>
 </table>
+
+<details open>
+<summary>🕹️ 配套伴生 · 3 列交互式项目流程动态导览沙盘实拍（客户端 ↔ HTTP/SSE 粒子通道 ↔ 分层后端 ↔ 基础设施）</summary>
+<br />
+<div align="center">
+  <img src="./docs/assets/15-live-tour-simulator.png" alt="WeKnora 配套 3 列交互式项目流程动态导览沙盘（含中途停止与 Redis Stream 断线续流）" width="100%" />
+  <p><sub><b>3 列交互式动态导览（<code>build-tour</code> + <code>verify-tour</code>）：</b>支持 <code>chat / console / cli</code> 3 套左列皮肤、手动选角色/建会话/中途停止与断点续跑、自动/单步/倍速切换、点击任意后端或存储卡片查真实源码锚点并一键深链接跳入源码精读系统。</sub></p>
+</div>
+</details>
 
 <details>
 <summary>🏛️ 图二 · 技术架构边界、多出边执行顺序与双向返程实拍</summary>
@@ -226,7 +237,7 @@ flowchart LR
     S6 --> S7["7. verify-html<br/>Headless CDP 0 溢出 + 25 断言 + 13 截图"]
 ```
 
-### 手动运行 7 命令 CLI（Node.js `>= 20`，零 npm 依赖）
+### 手动运行 9 命令 CLI（Node.js `>= 20`，零 npm 依赖）
 
 ```bash
 # 1. 扫描本地仓库或浅克隆 GitHub URL -> 生成 scan.json
@@ -244,11 +255,17 @@ node scripts/repo_mastery_cli.mjs prepare-notes --repo ./repo --curriculum ./out
 # 5. 合并并严格校验 100% 非空源码行中文备注覆盖（MISSING=0 方可通过）
 node scripts/repo_mastery_cli.mjs verify-notes --repo ./repo --curriculum ./out/curriculum.json --annotations-dir ./out/annotations --output ./out/notes_report.json
 
-# 6. 读取真实源码编译单文件离线 HTML（内置防覆盖保护；支持 --dossiers-dir 与 --scenarios-file；兼容旧版可传 --allow-legacy-*）
-node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --scenarios-file ./out/scenarios.mjs --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
+# 6. 读取真实源码编译单文件离线源码精读 HTML（支持 --dossiers-dir、--scenarios-file 与 --live-tour-href 双 HTML 互跳）
+node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --scenarios-file ./out/scenarios.mjs --live-tour-href ./project-live-tour-v1.html --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
 
-# 7. Headless Edge/Chrome CDP 自动化 0 溢出校验 + 25 项交互断言（含 100% 字面承接与跨视图子模块自动钻入）+ 13 张深浅色截图采集
+# 7. Headless Edge/Chrome CDP 自动化 0 溢出校验 + 25 项交互断言 + 13 张深浅色截图采集
 node scripts/repo_mastery_cli.mjs verify-html --html ./out/project-mastery-v1.html --shots-dir ./out/screenshots --port 9345 --output ./out/cdp_report.json
+
+# 8. 编译配套「3 列交互式项目流程动态导览 HTML」（3 套左列皮肤 chat/console/cli，强校验源码路径与流程 ID 引用，支持独立生成或与 mastery 互跳）
+node scripts/repo_mastery_cli.mjs build-tour --repo ./repo --tour ./out/tour.json --mastery-href ./project-mastery-v1.html --output ./out/project-live-tour-v1.html
+
+# 9. Headless Edge/Chrome CDP 动态导览交互校验（5/5 含选身份/新建/运行/停止续跑/源码锚点与深浅色）+ 4 张截图
+node scripts/repo_mastery_cli.mjs verify-tour --html ./out/project-live-tour-v1.html --shots-dir ./out/tour_shots --port 9376 --output ./out/tour_cdp_report.json
 ```
 
 ---
@@ -263,20 +280,25 @@ repo-mastery-html/
 ├── LICENSE                                 # MIT 开源协议
 ├── .github/workflows/ci.yml                # GitHub Actions 自动化冒烟与 Headless CDP CI
 ├── docs/
-│   ├── index.html                          # GitHub Pages 在线可交互 Demo
+│   ├── index.html                          # GitHub Pages 在线源码精读 Demo（带顶部动态导览互跳）
+│   ├── live-tour.html                      # GitHub Pages 配套 3 列交互式动态导览沙盘 Demo
 │   ├── .nojekyll                           # 禁用 Jekyll，直出静态单文件 HTML
 │   └── assets/                             # 自适应深浅色矢量 Banner 与实拍演示图
 ├── scripts/
-│   ├── repo_mastery_cli.mjs                # 零依赖 7 命令 CLI（scan/verify-dossiers/verify-scenarios/prepare-notes/verify-notes/build/verify-html）
-│   └── render_template.mjs                 # 通用化单文件 HTML 渲染引擎（四大蓝图 + 跨视图场景坞/自动钻入 + 逐行 Diff + 全景目录联动 + 18+ 语言）
+│   ├── repo_mastery_cli.mjs                # 零依赖 9 命令 CLI（含 build-tour / verify-tour）
+│   ├── render_template.mjs                 # 源码精读单文件 HTML 渲染引擎（四大蓝图 + 跨视图场景坞 + Hash 深链接 + 18+ 语言）
+│   └── render_tour_template.mjs            # 配套 3 列动态导览渲染引擎（chat/console/cli 三皮肤 + 停止续跑 + 源码锚点）
 ├── references/
 │   ├── schema_spec.md                      # curriculum.json、layeredArch、overviewDossiers、scenarios[] 与 4 类原型规范
+│   ├── tour_schema_spec.md                 # 3 列动态导览 tour.json 规范与三皮肤 DSL
+│   ├── tour_author_prompt.md               # 动态导览编写与真源码路径校验协议
 │   ├── v7_parity_checklist.md              # 零遗漏 11 大支柱验收清单
 │   ├── dossier_author_prompt.md            # 并行 4 路 dossier_author 子代理视角编写规范
 │   ├── scenario_author_prompt.md           # 零跳过 scenario_author 场景编写协议（链式 .mjs 模板 + 4 项硬门禁）
 │   └── annotator_prompt.md                 # 并行 code_annotator 子代理逐行中文注释规范
 ├── examples/
-│   └── minimal_curriculum.example.json     # 含完整 3 站 + 3 层图四 + 双向返程 + 实时场景 + 13 档案的最小可运行示例
+│   ├── minimal_curriculum.example.json     # 含完整 3 站 + 3 层图四 + 双向返程 + 实时场景 + 13 档案的最小可运行示例
+│   └── minimal_tour.example.json           # 配套 3 列交互式动态导览最小可运行示例
 └── tests/
     └── smoke_test.mjs                      # 零依赖端到端冒烟与 CDP 回归测试套件
 ```

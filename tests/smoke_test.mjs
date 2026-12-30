@@ -13,7 +13,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const CLI_PATH = path.join(REPO_ROOT, 'scripts', 'repo_mastery_cli.mjs');
 const TEMPLATE_PATH = path.join(REPO_ROOT, 'scripts', 'render_template.mjs');
+const TOUR_TEMPLATE_PATH = path.join(REPO_ROOT, 'scripts', 'render_tour_template.mjs');
 const EXAMPLE_CURRICULUM = path.join(REPO_ROOT, 'examples', 'minimal_curriculum.example.json');
+const EXAMPLE_TOUR = path.join(REPO_ROOT, 'examples', 'minimal_tour.example.json');
 
 const skipCdp = process.argv.includes('--skip-cdp');
 const keepTmp = process.argv.includes('--keep-tmp');
@@ -154,8 +156,9 @@ async function main() {
   try {
     // 1. JS syntax checks
     execFileSync(process.execPath, ['--check', TEMPLATE_PATH], { stdio: 'inherit' });
+    execFileSync(process.execPath, ['--check', TOUR_TEMPLATE_PATH], { stdio: 'inherit' });
     execFileSync(process.execPath, ['--check', CLI_PATH], { stdio: 'inherit' });
-    console.log('[1/8] Syntax checks passed.');
+    console.log('[1/10] Syntax checks passed (mastery + live-tour + CLI).');
 
     // 2. Fixture repo + scan
     const mockRepo = path.join(tmpDir, 'mock-repo');
@@ -167,7 +170,7 @@ async function main() {
     assert.ok(scanReport.entryCandidates.includes('Gemfile'), 'scan should detect Gemfile');
     assert.ok(scanReport.entryCandidates.includes('pom.xml'), 'scan should detect pom.xml');
     assert.ok(!scanReport.entryCandidates.some((p) => p.includes('.repo-mastery')), 'scan must ignore .repo-mastery');
-    console.log(`[2/8] Scan passed (totalFiles=${scanReport.totalFiles}, entryCandidates=${scanReport.entryCandidates.length}).`);
+    console.log(`[2/10] Scan passed (totalFiles=${scanReport.totalFiles}, entryCandidates=${scanReport.entryCandidates.length}).`);
 
     // 3. verify-dossiers (4 maps) + verify-scenarios (inline + external .mjs)
     const dossierOut = path.join(tmpDir, 'dossiers_report.json');
@@ -195,7 +198,7 @@ async function main() {
     const noInlineScPath = path.join(tmpDir, 'no_inline_sc.json');
     fs.writeFileSync(noInlineScPath, JSON.stringify(noInlineScJson, null, 2), 'utf8');
     runNode([CLI_PATH, 'verify-scenarios', '--curriculum', noInlineScPath, '--scenarios-file', exScMjs]);
-    console.log('[3/8] verify-dossiers (13/13) & verify-scenarios (inline + .mjs, 4/4 dirHits, 2 drills) passed.');
+    console.log('[3/10] verify-dossiers (13/13) & verify-scenarios (inline + .mjs, 4/4 dirHits, 2 drills) passed.');
 
     // 4. prepare-notes + verify-notes
     const workDir = path.join(tmpDir, 'work');
@@ -208,7 +211,7 @@ async function main() {
     runNode([CLI_PATH, 'verify-notes', '--repo', mockRepo, '--curriculum', EXAMPLE_CURRICULUM, '--annotations-dir', annDir, '--output', notesOut]);
     const notesReport = JSON.parse(fs.readFileSync(notesOut, 'utf8'));
     assert.equal(notesReport.missingCount, 0);
-    console.log(`[4/8] prepare-notes & verify-notes passed (0 missing of ${notesReport.totalNonEmpty} lines).`);
+    console.log(`[4/10] prepare-notes & verify-notes passed (0 missing of ${notesReport.totalNonEmpty} lines).`);
 
     // 5. build v7 (4-map) HTML + validate inline script compilation + overwrite protection
     const htmlV7 = path.join(tmpDir, 'out', 'demo-v7.html');
@@ -225,7 +228,7 @@ async function main() {
     const htmlExtSc = path.join(tmpDir, 'out', 'demo-ext-sc.html');
     runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', noInlineScPath, '--scenarios-file', exScMjs, '--annotations-dir', annDir, '--output', htmlExtSc]);
     assert.ok(fs.existsSync(htmlExtSc), 'build with --scenarios-file .mjs should succeed');
-    console.log('[5/8] build v7 (4-map + --scenarios-file .mjs) + inline JS parse + overwrite guard passed.');
+    console.log('[5/10] build v7 (4-map + --scenarios-file .mjs) + inline JS parse + overwrite guard passed.');
 
     // 6. Negative & opt-in legacy tests (both v6 3-map & v5 no-dossier)
     const legacy3MapJson = JSON.parse(fs.readFileSync(EXAMPLE_CURRICULUM, 'utf8'));
@@ -304,7 +307,7 @@ async function main() {
     const htmlNoScOk = path.join(tmpDir, 'out', 'demo-nosc-ok.html');
     runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', legacyNoScPath, '--annotations-dir', annDir, '--output', htmlNoScOk, '--allow-legacy-scenarios']);
     assert.ok(fs.existsSync(htmlNoScOk));
-    console.log('[6/8] All 4 scenario hard gates (chain/drill/returnLabel/dirTree/scaleFloor) & legacy opt-outs passed.');
+    console.log('[6/10] All 4 scenario hard gates (chain/drill/returnLabel/dirTree/scaleFloor) & legacy opt-outs passed.');
 
     // 7. Render check for multi-language & plain fallback syntax highlighting
     const { renderMasteryHtml } = await import(new URL('../scripts/render_template.mjs', import.meta.url));
@@ -323,11 +326,11 @@ async function main() {
     const multiHtml = renderMasteryHtml(multiCurr);
     const mScripts = [...multiHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     new Function(mScripts[mScripts.length - 1][1]);
-    console.log('[7/8] Multi-language (rb/vue/plain) template render & syntax check passed.');
+    console.log('[7/10] Multi-language (rb/vue/plain) template render & syntax check passed.');
 
     // 8. Headless CDP verify-html (4 maps + 25 dossier/linkage/scenario/drilldown checks + 13 shots)
     if (skipCdp) {
-      console.log('[8/8] Skipping Headless CDP (--skip-cdp).');
+      console.log('[8/10] Skipping Headless CDP (--skip-cdp).');
     } else {
       const port = await getFreePort();
       const shotsDir = path.join(tmpDir, 'screenshots');
@@ -341,7 +344,61 @@ async function main() {
       assert.equal(cdp.businessJumps, '3/3');
       assert.equal(cdp.stationsAudited, '3/3');
       assert.equal(cdp.screenshots.length, 13);
-      console.log(`[8/8] Headless CDP passed (0 errors, 0 overflow, Dossiers=${cdp.dossierChecks}, Map4Nodes=${cdp.mapCounts.layeredarch}, Shots=${cdp.screenshots.length}).`);
+      console.log(`[8/10] Headless CDP passed (0 errors, 0 overflow, Dossiers=${cdp.dossierChecks}, Map4Nodes=${cdp.mapCounts.layeredarch}, Shots=${cdp.screenshots.length}).`);
+    }
+
+    // 9. Companion 3-Column Interactive Live Tour: build-tour + negative gates + 3-skin render (chat/console/cli) + cross-link check
+    const htmlTour = path.join(tmpDir, 'out', 'demo-live-tour.html');
+    runNode([CLI_PATH, 'build-tour', '--repo', mockRepo, '--tour', EXAMPLE_TOUR, '--mastery-href', './demo-v7.html', '--output', htmlTour]);
+    const tourHtmlStr = fs.readFileSync(htmlTour, 'utf8');
+    assert.ok(tourHtmlStr.includes('"mode":"chat"') && tourHtmlStr.includes('skin-${SKIN}'), 'tour HTML should render chat skin');
+    assert.ok(tourHtmlStr.includes('./demo-v7.html'), 'tour HTML should link back to mastery HTML');
+    const tourScripts = [...tourHtmlStr.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(tourScripts.length >= 1);
+    new Function(tourScripts[tourScripts.length - 1][1]);
+    // Overwrite guard
+    runNode([CLI_PATH, 'build-tour', '--repo', mockRepo, '--tour', EXAMPLE_TOUR, '--output', htmlTour], true);
+    // Negative gate: nonexistent sourcePath in --repo blocked
+    const badTourSrc = JSON.parse(fs.readFileSync(EXAMPLE_TOUR, 'utf8'));
+    badTourSrc.backend.layers[0].sourcePath = 'src/does_not_exist.go';
+    const badTourSrcPath = path.join(tmpDir, 'bad_tour_src.json');
+    fs.writeFileSync(badTourSrcPath, JSON.stringify(badTourSrc, null, 2), 'utf8');
+    runNode([CLI_PATH, 'build-tour', '--repo', mockRepo, '--tour', badTourSrcPath, '--output', path.join(tmpDir, 'out', 'bad-src-tour.html')], true);
+    // Negative gate: unknown backend ID in flow blocked
+    const badTourRef = JSON.parse(fs.readFileSync(EXAMPLE_TOUR, 'utf8'));
+    badTourRef.flows.onRun[0].be = ['nonexistent-be-id'];
+    const badTourRefPath = path.join(tmpDir, 'bad_tour_ref.json');
+    fs.writeFileSync(badTourRefPath, JSON.stringify(badTourRef, null, 2), 'utf8');
+    runNode([CLI_PATH, 'build-tour', '--repo', mockRepo, '--tour', badTourRefPath, '--output', path.join(tmpDir, 'out', 'bad-ref-tour.html')], true);
+    // Render check for console & cli skins + mastery --live-tour-href
+    const { renderLiveTourHtml } = await import(new URL('../scripts/render_tour_template.mjs', import.meta.url));
+    for (const skin of ['console', 'cli']) {
+      const tSkin = JSON.parse(fs.readFileSync(EXAMPLE_TOUR, 'utf8'));
+      tSkin.leftPanel.mode = skin;
+      const sHtml = renderLiveTourHtml(tSkin);
+      assert.ok(sHtml.includes(`"mode":"${skin}"`), `tour HTML should encode ${skin} skin`);
+      const sScripts = [...sHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      new Function(sScripts[sScripts.length - 1][1]);
+    }
+    const htmlMasteryLinked = path.join(tmpDir, 'out', 'demo-linked.html');
+    runNode([CLI_PATH, 'build', '--repo', mockRepo, '--curriculum', EXAMPLE_CURRICULUM, '--live-tour-href', './demo-live-tour.html', '--annotations-dir', annDir, '--output', htmlMasteryLinked]);
+    assert.ok(fs.readFileSync(htmlMasteryLinked, 'utf8').includes('btnLiveTourLink'), 'mastery HTML should render live tour topbar link');
+    console.log('[9/10] build-tour + source/ref gates + 3-skin render (chat/console/cli) + dual-HTML cross-links passed.');
+
+    // 10. Headless CDP verify-tour (5/5 interactive checks + 4 shots)
+    if (skipCdp) {
+      console.log('[10/10] Skipping Headless Tour CDP (--skip-cdp).');
+    } else {
+      const tPort = await getFreePort();
+      const tShotsDir = path.join(tmpDir, 'tour_screenshots');
+      const tCdpOut = path.join(tmpDir, 'tour_cdp_report.json');
+      runNode([CLI_PATH, 'verify-tour', '--html', htmlTour, '--shots-dir', tShotsDir, '--port', String(tPort), '--output', tCdpOut]);
+      const tCdp = JSON.parse(fs.readFileSync(tCdpOut, 'utf8'));
+      assert.equal(tCdp.consoleErrors.length, 0, `Tour CDP errors: ${JSON.stringify(tCdp.consoleErrors)}`);
+      assert.equal(tCdp.issues.length, 0, `Tour CDP issues: ${JSON.stringify(tCdp.issues)}`);
+      assert.equal(tCdp.checks, '5/5');
+      assert.equal(tCdp.screenshots.length, 4);
+      console.log(`[10/10] Headless Tour CDP passed (0 errors, Checks=${tCdp.checks}, Shots=${tCdp.screenshots.length}).`);
     }
 
     console.log('ALL SMOKE TESTS PASSED.');

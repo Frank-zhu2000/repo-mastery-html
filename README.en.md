@@ -28,7 +28,9 @@
 </p>
 
 <p>
-  <b>🎮 <a href="https://frank-zhu2000.github.io/repo-mastery-html/">Live Online Demo</a></b>
+  <b>🎮 <a href="https://frank-zhu2000.github.io/repo-mastery-html/">Live Mastery Demo</a></b>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <b>🕹️ <a href="https://frank-zhu2000.github.io/repo-mastery-html/live-tour.html">3-Col Live Tour Sandbox</a></b>
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#-showcase">Showcase</a>
   &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -116,6 +118,15 @@
     </td>
   </tr>
 </table>
+
+<details open>
+<summary>🕹️ Companion 3-Column Interactive Live Tour Simulator (Client ↔ HTTP/SSE Particle Lanes ↔ Backend Stack ↔ Infra)</summary>
+<br />
+<div align="center">
+  <img src="./docs/assets/15-live-tour-simulator.png" alt="WeKnora Companion 3-Column Interactive Live Tour Simulator with Stop and Redis Stream Resume" width="100%" />
+  <p><sub><b>Companion Live Tour HTML (<code>build-tour</code> + <code>verify-tour</code>):</b> 3 data-driven left-panel skins (<code>chat / console / cli</code>), manual role/session/stop/resume sandbox, Auto/Step/Speed controls, click-to-inspect real source anchors, and 1-click hash deep-links into the Mastery HTML.</sub></p>
+</div>
+</details>
 
 <details>
 <summary>🏛️ Map 2 · Tech Architecture Boundaries, Execution Timing &amp; Bidirectional Return Tracks</summary>
@@ -226,7 +237,7 @@ flowchart LR
     S6 --> S7["7. verify-html<br/>Headless CDP 0-overflow + 25 checks + 13 shots"]
 ```
 
-### Run the Zero-Dependency 7-Command CLI Directly (`Node.js >= 20`)
+### Run the Zero-Dependency 9-Command CLI Directly (`Node.js >= 20`)
 
 ```bash
 # 1. Scan a local workspace or shallow-clone a GitHub URL into scan.json
@@ -244,11 +255,17 @@ node scripts/repo_mastery_cli.mjs prepare-notes --repo ./repo --curriculum ./out
 # 5. Verify 100% non-empty source line annotation coverage (exits non-zero if MISSING > 0)
 node scripts/repo_mastery_cli.mjs verify-notes --repo ./repo --curriculum ./out/curriculum.json --annotations-dir ./out/annotations --output ./out/notes_report.json
 
-# 6. Build standalone offline HTML with verbatim source hydration & overwrite guard (supports --dossiers-dir & --scenarios-file; legacy opt-outs: --allow-legacy-*)
-node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --scenarios-file ./out/scenarios.mjs --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
+# 6. Build standalone offline Mastery HTML (supports --dossiers-dir, --scenarios-file & --live-tour-href cross-link)
+node scripts/repo_mastery_cli.mjs build --repo ./repo --curriculum ./out/curriculum.json --dossiers-dir ./out/dossiers --scenarios-file ./out/scenarios.mjs --live-tour-href ./project-live-tour-v1.html --annotations-dir ./out/annotations --output ./out/project-mastery-v1.html
 
-# 7. Run Headless Edge/Chrome CDP verification (0 console errors, 0 SVG overflow, 25 interactive checks incl. verbatim chain & auto-drill) & capture 13 screenshots
+# 7. Run Headless Edge/Chrome CDP verification (0 console errors, 0 SVG overflow, 25 interactive checks) & capture 13 screenshots
 node scripts/repo_mastery_cli.mjs verify-html --html ./out/project-mastery-v1.html --shots-dir ./out/screenshots --port 9345 --output ./out/cdp_report.json
+
+# 8. Build companion 3-Column Interactive Live Tour HTML (chat/console/cli skins, real sourcePath & flow ID checks, standalone or cross-linked)
+node scripts/repo_mastery_cli.mjs build-tour --repo ./repo --tour ./out/tour.json --mastery-href ./project-mastery-v1.html --output ./out/project-live-tour-v1.html
+
+# 9. Run Headless Edge/Chrome CDP Live Tour verification (5/5 interactive checks incl. identity/run/stop->resume/source peek/dark mode) & capture 4 screenshots
+node scripts/repo_mastery_cli.mjs verify-tour --html ./out/project-live-tour-v1.html --shots-dir ./out/tour_shots --port 9376 --output ./out/tour_cdp_report.json
 ```
 
 ---
@@ -263,20 +280,25 @@ repo-mastery-html/
 ├── LICENSE                                 # MIT License
 ├── .github/workflows/ci.yml                # GitHub Actions automated smoke & Headless CDP CI
 ├── docs/
-│   ├── index.html                          # Live Interactive Demo served on GitHub Pages
+│   ├── index.html                          # Live Interactive Mastery Demo served on GitHub Pages
+│   ├── live-tour.html                      # Companion 3-Column Interactive Live Tour Sandbox Demo
 │   ├── .nojekyll                           # Bypass Jekyll so standalone HTML serves cleanly
 │   └── assets/                             # Adaptive Dark/Light SVG banners & showcase PNGs
 ├── scripts/
-│   ├── repo_mastery_cli.mjs                # Zero-dependency 7-command CLI
-│   └── render_template.mjs                 # Generic single-file HTML renderer (4 maps + cross-view scenario dock/auto-drill + live diff + 18+ langs)
+│   ├── repo_mastery_cli.mjs                # Zero-dependency 9-command CLI (incl. build-tour & verify-tour)
+│   ├── render_template.mjs                 # Mastery HTML renderer (4 maps + cross-view scenario dock + hash deep-links + 18+ langs)
+│   └── render_tour_template.mjs            # Companion 3-column Live Tour renderer (chat/console/cli skins + stop/resume + source peek)
 ├── references/
 │   ├── schema_spec.md                      # Complete curriculum.json, layeredArch, overviewDossiers, scenarios[] & 4-archetype schema
+│   ├── tour_schema_spec.md                 # Companion 3-column Live Tour tour.json specification & 3-skin DSL
+│   ├── tour_author_prompt.md               # Live Tour authoring & real sourcePath verification protocol
 │   ├── v7_parity_checklist.md              # Zero-omission 11-pillar acceptance checklist
 │   ├── dossier_author_prompt.md            # Parallel 4-map dossier_author subagent protocol
 │   ├── scenario_author_prompt.md           # Zero-skip scenario_author protocol (chained .mjs template + 4 hard gates)
 │   └── annotator_prompt.md                 # Parallel code_annotator subagent protocol
 ├── examples/
-│   └── minimal_curriculum.example.json     # Minimal runnable 3-station + 3-layer Map 4 + round-trip edges + live scenario + 13-dossier example
+│   ├── minimal_curriculum.example.json     # Minimal runnable 3-station + 3-layer Map 4 + round-trip edges + live scenario + 13-dossier example
+│   └── minimal_tour.example.json           # Minimal runnable 3-column Live Tour reference example
 └── tests/
     └── smoke_test.mjs                      # Zero-dependency end-to-end smoke & CDP regression suite
 ```
